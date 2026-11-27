@@ -30,7 +30,8 @@ WR.SvVars = {
 	{name = "wr_enabled",           kind = "bool", def = "1",   min = 0,   max = 1,    label = "Рагдол разрешён"},
 	{name = "wr_fall_damage",       kind = "bool", def = "1",   min = 0,   max = 1,    label = "Урон от ударов о мир / падения в рагдоле"},
 	{name = "wr_fall_dmg_scale",    kind = "num",  def = "1",   min = 0,   max = 5,    dec = 2, label = "Множитель урона от падения"},
-	{name = "wr_fall_dmg_minspeed", kind = "num",  def = "580", min = 100, max = 1500, dec = 0, label = "Безопасная скорость удара"},
+	{name = "wr_fall_dmg_minspeed", kind = "num",  def = "400", min = 100, max = 1500, dec = 0, label = "Безопасная скорость удара"},
+	{name = "wr_fall_lethal_speed", kind = "num",  def = "1000", min = 0,  max = 4000, dec = 0, label = "Скорость удара, при которой смерть 100% (0 = выкл)"},
 	{name = "wr_damage_mult",       kind = "num",  def = "1",   min = 0,   max = 5,    dec = 2, label = "Множитель получаемого урона в рагдоле"},
 	{name = "wr_autofall",          kind = "bool", def = "1",   min = 0,   max = 1,    label = "Падая в воздухе, становиться рагдолом"},
 	{name = "wr_autofall_speed",    kind = "num",  def = "500", min = 200, max = 2000, dec = 0, label = "Скорость падения для авто-рагдола"},
@@ -48,6 +49,7 @@ WR.SvVars = {
 	{name = "wr_hull_height",       kind = "num",  def = "72",  min = 16,  max = 100,   dec = 0, label = "Высота коллайдера игрока вне рагдола, Поумолчанию: 72"},
 	{name = "wr_eye_down",          kind = "num",  def = "0",   min = -5,  max = 20,   dec = 1, label = "Камера и фонарик ниже глаз (юниты)"},
 }
+
 
 local CV = {}
 do
@@ -491,7 +493,7 @@ if SERVER then
 			if bone < 0 then continue end
 			local matrix = ply:GetBoneMatrix(bone)
 
-			phys:SetMass((IdealMass[rag:GetBoneName(bone)] / 2) or 4)
+			phys:SetMass(((IdealMass[rag:GetBoneName(bone)] or 8) / 2))
 			phys:SetVelocity(velocity)
 			if matrix then
 				phys:SetPos(matrix:GetTranslation() + offset)
@@ -514,38 +516,6 @@ if SERVER then
 
         
 
-		local BONE_MULT = {
-			[10] = 2.0, -- голова
-			[0]  = 1.0, -- таз
-			[1]  = 1.0, -- торс
-			[8]  = 0.8, [11] = 0.8, -- бёдра
-			[9]  = 0.6, [12] = 0.6, -- голени
-			[13] = 0.4, [14] = 0.4, -- стопы
-			[2]  = 0.6, [3]  = 0.6, -- плечи
-			[6]  = 0.5, [4]  = 0.5, -- предплечья
-			[7]  = 0.3, [5]  = 0.3, -- кисти
-		}
-		local MAX_HIT = 60
-
-		local NameToN = {["ValveBiped.Bip01_Spine1"] = 1}
-		for n, name in pairs(DEFAULT_BONES) do NameToN[name] = n end
-
-		local physToN = {}
-		local function BoneMult(rag, idx)
-			local model = rag:GetModel()
-			local t = physToN[model]
-			if not t then
-				t = {}
-				for i = 0, rag:GetPhysicsObjectCount() - 1 do
-					local b = rag:TranslatePhysBoneToBone(i)
-					local n = b and b >= 0 and NameToN[rag:GetBoneName(b)]
-					if n then t[i] = n end
-				end
-				physToN[model] = t
-			end
-			local n = idx and t[idx]
-			return n and BONE_MULT[n] or 1
-		end
 
 		local DMG_MULT_BY_BONE = {
 			["ValveBiped.Bip01_Head1"] = 2.0,
@@ -611,14 +581,10 @@ if SERVER then
             local climbing = IsValid(ent.ConsLH) or IsValid(ent.ConsRH)
         
             if boneName and not climbing and CV.wr_fall_damage:GetBool() then
+               -- Скорость именно ударившейся физической кости.
+               -- Скорость таза здесь использовать нельзя: при падении конечность
+               -- часто ударяется быстрее таза, и math.min полностью глушил урон.
                local speed = math.abs(data.OurOldVelocity:Dot(data.HitNormal))
-               -- защита от "застрял = урон": учитываем скорость всего тела, а не одной кости,
-               -- и игнорируем кости, увязшие в геометрии (там физика даёт ложные импульсы)
-               local pel = ent:GetPhysicsObjectNum(PhysNum(ent, 0))
-               if IsValid(pel) then
-                  speed = math.min(speed, math.abs(pel:GetVelocity():Dot(data.HitNormal)))
-               end
-               if Embedded(ent, idx) then speed = 0 end
                local minspeed = CV.wr_fall_dmg_minspeed:GetFloat()
                local now = CurTime()
                if speed > minspeed and (ent.WR_NextFall or 0) < now then
@@ -626,8 +592,8 @@ if SERVER then
                   if IsValid(owner) and owner.WR_Rag == ent then
                      ent.WR_NextFall = now + 0.25
                      local mult = DMG_MULT_BY_BONE[boneName] or 0.5
-                     local amount = (speed - minspeed) * 0.225 * CV.wr_fall_dmg_scale:GetFloat() * mult * BoneMult(ent, idx)
-                     amount = math.min(amount, MAX_HIT)
+                     local amount = (speed - minspeed) * 0.45 * CV.wr_fall_dmg_scale:GetFloat() * mult
+                     amount = math.min(amount, 60)
                      if amount >= 1 then
                         timer.Simple(0, function()
                            if not IsValid(owner) or not owner:Alive() then return end
