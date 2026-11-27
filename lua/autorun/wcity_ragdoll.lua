@@ -513,29 +513,93 @@ if SERVER then
 
 
         
-        local DMG_MULT_BY_BONE = {
-            [DEFAULT_BONES[10]] = 10.0, -- Голова
-            [DEFAULT_BONES[0]]  = 5.0,  -- Таз
-            [DEFAULT_BONES[1]]  = 5.0,  -- Торс
-        
-            [DEFAULT_BONES[8]]  = 3.0,  -- R_Thigh
-            [DEFAULT_BONES[11]] = 3.0,  -- L_Thigh
-        
-            [DEFAULT_BONES[9]]  = 2.0,  -- R_Calf
-            [DEFAULT_BONES[12]] = 2.0,  -- L_Calf
-        
-            [DEFAULT_BONES[13]] = 1.5,  -- L_Foot
-            [DEFAULT_BONES[14]] = 1.5,  -- R_Foot
-        
-            [DEFAULT_BONES[2]]  = 2.0,  -- R_UpperArm
-            [DEFAULT_BONES[3]]  = 2.0,  -- L_UpperArm
-        
-            [DEFAULT_BONES[6]]  = 1.5,  -- R_Forearm
-            [DEFAULT_BONES[4]]  = 1.5,  -- L_Forearm
-        
-            [DEFAULT_BONES[7]]  = 1.0,  -- R_Hand
-            [DEFAULT_BONES[5]]  = 1.0,  -- L_Hand
-        }
+
+		local BONE_MULT = {
+			[10] = 2.0, -- голова
+			[0]  = 1.0, -- таз
+			[1]  = 1.0, -- торс
+			[8]  = 0.8, [11] = 0.8, -- бёдра
+			[9]  = 0.6, [12] = 0.6, -- голени
+			[13] = 0.4, [14] = 0.4, -- стопы
+			[2]  = 0.6, [3]  = 0.6, -- плечи
+			[6]  = 0.5, [4]  = 0.5, -- предплечья
+			[7]  = 0.3, [5]  = 0.3, -- кисти
+		}
+		local MAX_HIT = 60
+
+		local NameToN = {["ValveBiped.Bip01_Spine1"] = 1}
+		for n, name in pairs(DEFAULT_BONES) do NameToN[name] = n end
+
+		local physToN = {}
+		local function BoneMult(rag, idx)
+			local model = rag:GetModel()
+			local t = physToN[model]
+			if not t then
+				t = {}
+				for i = 0, rag:GetPhysicsObjectCount() - 1 do
+					local b = rag:TranslatePhysBoneToBone(i)
+					local n = b and b >= 0 and NameToN[rag:GetBoneName(b)]
+					if n then t[i] = n end
+				end
+				physToN[model] = t
+			end
+			local n = idx and t[idx]
+			return n and BONE_MULT[n] or 1
+		end
+
+		local DMG_MULT_BY_BONE = {
+			["ValveBiped.Bip01_Head1"] = 2.0,
+			["ValveBiped.Bip01_Pelvis"] = 1.0,
+			["ValveBiped.Bip01_Spine1"] = 1.0,
+			["ValveBiped.Bip01_Spine2"] = 1.0,
+			["ValveBiped.Bip01_R_Thigh"] = 0.8, ["ValveBiped.Bip01_L_Thigh"] = 0.8,
+			["ValveBiped.Bip01_R_Calf"] = 0.6, ["ValveBiped.Bip01_L_Calf"] = 0.6,
+			["ValveBiped.Bip01_R_Foot"] = 0.4, ["ValveBiped.Bip01_L_Foot"] = 0.4,
+			["ValveBiped.Bip01_R_UpperArm"] = 0.6, ["ValveBiped.Bip01_L_UpperArm"] = 0.6,
+			["ValveBiped.Bip01_R_Forearm"] = 0.5, ["ValveBiped.Bip01_L_Forearm"] = 0.5,
+			["ValveBiped.Bip01_R_Hand"] = 0.3, ["ValveBiped.Bip01_L_Hand"] = 0.3,
+		}
+
+		local function PhysIndex(rag, phys)
+			if not IsValid(phys) then return end
+			for i = 0, rag:GetPhysicsObjectCount() - 1 do
+				if rag:GetPhysicsObjectNum(i) == phys then return i end
+			end
+		end
+
+		local function ClosestPhys(rag, pos)
+			local best, bd
+			for i = 0, rag:GetPhysicsObjectCount() - 1 do
+				local p = rag:GetPhysicsObjectNum(i)
+				if IsValid(p) then
+					local d = p:GetPos():DistToSqr(pos)
+					if not bd or d < bd then best, bd = i, d end
+				end
+			end
+			return best
+		end
+
+		local function InSolid(pos)
+			return bit.band(util.PointContents(pos), CONTENTS_SOLID) ~= 0
+		end
+
+		local function Embedded(rag, idx)
+			local p = idx and rag:GetPhysicsObjectNum(idx)
+			if IsValid(p) and InSolid(p:GetPos()) then return true end
+			local pel = rag:GetPhysicsObjectNum(PhysNum(rag, 0))
+			if IsValid(pel) and InSolid(pel:GetPos()) then return true end
+			local sp = rag:GetPhysicsObjectNum(PhysNum(rag, 1))
+			if IsValid(sp) and InSolid(sp:GetPos()) then return true end
+			return false
+		end
+
+		local function Sustained(rag, now)
+			local m = 0
+			for _, e in ipairs(rag.WR_Hist or {}) do
+				if e[1] <= now - 0.05 and e[2] > m then m = e[2] end
+			end
+			return m
+		end
 
 		rag:AddCallback("PhysicsCollide", function(ent, data)
             if not data.HitEntity:IsWorld() then return end
@@ -548,6 +612,13 @@ if SERVER then
         
             if boneName and not climbing and CV.wr_fall_damage:GetBool() then
                local speed = math.abs(data.OurOldVelocity:Dot(data.HitNormal))
+               -- защита от "застрял = урон": учитываем скорость всего тела, а не одной кости,
+               -- и игнорируем кости, увязшие в геометрии (там физика даёт ложные импульсы)
+               local pel = ent:GetPhysicsObjectNum(PhysNum(ent, 0))
+               if IsValid(pel) then
+                  speed = math.min(speed, math.abs(pel:GetVelocity():Dot(data.HitNormal)))
+               end
+               if Embedded(ent, idx) then speed = 0 end
                local minspeed = CV.wr_fall_dmg_minspeed:GetFloat()
                local now = CurTime()
                if speed > minspeed and (ent.WR_NextFall or 0) < now then
@@ -555,7 +626,8 @@ if SERVER then
                   if IsValid(owner) and owner.WR_Rag == ent then
                      ent.WR_NextFall = now + 0.25
                      local mult = DMG_MULT_BY_BONE[boneName] or 0.5
-                     local amount = (speed - minspeed) * 0.225 * CV.wr_fall_dmg_scale:GetFloat() * mult
+                     local amount = (speed - minspeed) * 0.225 * CV.wr_fall_dmg_scale:GetFloat() * mult * BoneMult(ent, idx)
+                     amount = math.min(amount, MAX_HIT)
                      if amount >= 1 then
                         timer.Simple(0, function()
                            if not IsValid(owner) or not owner:Alive() then return end
@@ -1000,13 +1072,16 @@ if SERVER then
     
     	local hpos = hand:GetPos()
     	local reachDir = fwd0
-    	local target = hpos + f2 * 15 + velAdd
-    
+    	-- цель привязана к плечу и взгляду (а не к текущей позиции кисти),
+    	-- поэтому руки тянутся одинаково при любом наклоне камеры: вверх, вниз, вбок
     	local sh = rag:GetPhysicsObjectNum(PhysNum(rag, S.up))
-    	if IsValid(sh) and (hpos - sh:GetPos()):Dot(reachDir) < 6 then
-    		target = sh:GetPos() + reachDir * 22 + velAdd
+    	local target
+    	if IsValid(sh) then
+    		target = sh:GetPos() + reachDir * 24 + velAdd
+    	else
+    		target = hpos + f2 * 15 + velAdd
     	end
-    
+
     	if not holding then
     		local tr = FindSurface(rag, ply, hpos, f2, reachDir)
     		if tr then handAng = PalmAngle(tr.HitNormal, f2, up0) end
@@ -1033,11 +1108,8 @@ if SERVER then
 		SyncWeapon(ply, rag)
 		WR.PlacePlayer(ply, rag)
 
-		local massK = rag.WR_MassK or 1
-		local FORCE_ARM = CV.wr_arm_force:GetFloat() * massK
+		local FORCE_ARM = CV.wr_arm_force:GetFloat() * (rag.WR_MassK or 1)
 		local FORCE_ARM_DUMP = FORCE_ARM * 0.75
-		local FORCE_HAND = FORCE_ARM * 3
-		local FORCE_HAND_DUMP = FORCE_HAND * 1.2
 		local HSPEED = math.min(500, 6 / engine.TickInterval())
 
 		local angles = ply:EyeAngles()
@@ -1077,13 +1149,14 @@ if SERVER then
 			angl:RotateAroundAxis(angl:Forward(), 90)
 			angl:RotateAroundAxis(angl:Up(), 90)
 			angl:RotateAroundAxis(angl:Forward(), rifle and 120 or 180)
-			Shadow(rag, 1, 0.1, angl, 80 * massK, 20 * massK)
+			Shadow(rag, 1, 0.1, angl, 80, 20)
 
 			local angh = Angle(angles.p, angles.y, angles.r)
 			if duck then angh:RotateAroundAxis(angh:Right(), -90) end
 			angh:RotateAroundAxis(angh:Forward(), 90)
 			angh:RotateAroundAxis(angh:Up(), 90)
-			Shadow(rag, 10, 0.1, angh, 100 * massK, 60 * massK)
+			Shadow(rag, 10, 0.1, angh, 100, 60)
+			
 		end
 
 		local spine = rag:GetPhysicsObjectNum(PhysNum(rag, 1))
@@ -1095,18 +1168,34 @@ if SERVER then
 		angles2:RotateAroundAxis(angles2:Right(), 30)
 		local velAdd = (vellen > 150 and rag:GetPhysicsObject():GetVelocity() / 224) or vecZero
 
-		ArmGravity(rag, ARM.L, reachL)
-		ArmGravity(rag, ARM.R, reachR)
-        
-        
-        --arms
-        
+		-- left arm reaches in the view direction
 		if reachL and not IsValid(rag.ConsLH) then
-			Reach(ply, rag, ARM.L, lhand, angles, held and wepLeft, duck, velAdd, HSPEED, FORCE_ARM, FORCE_ARM_DUMP, FORCE_HAND, FORCE_HAND_DUMP)
+			ang2:Set(angles)
+			ang2:RotateAroundAxis(angles:Right(), 0)
+			ang2:RotateAroundAxis(angles:Up(), 10)
+			ang2:RotateAroundAxis(angles:Forward(), -45)
+			Shadow(rag, 3, 0.002, ang2, FORCE_ARM, FORCE_ARM_DUMP)
+			Shadow(rag, 4, 0.002, ang2, FORCE_ARM, FORCE_ARM_DUMP)
+			ang2:RotateAroundAxis(ang2:Forward(), 135)
+			if not (held and wepLeft) then ang2:RotateAroundAxis(ang2:Up(), 20) end -- with a weapon the hand stays straight
+			Shadow(rag, 5, 0.001, ang2, FORCE_ARM * 2, FORCE_ARM_DUMP, lhand:GetPos() + ang2:Forward() * 15 + velAdd, HSPEED, 50)
+			if ply:WaterLevel() == 1 then Shadow(rag, 1, 0.001, nil, nil, nil, lhand:GetPos(), 5, 0) end
 		end
+
+		-- right arm reaches in the view direction
 		if reachR and not IsValid(rag.ConsRH) then
-			Reach(ply, rag, ARM.R, rhand, angles, held and not wepLeft, duck, velAdd, HSPEED, FORCE_ARM, FORCE_ARM_DUMP, FORCE_HAND, FORCE_HAND_DUMP)
+			ang2:Set(angles)
+			ang2:RotateAroundAxis(angles:Up(), 0)
+			ang2:RotateAroundAxis(angles:Right(), 0)
+			ang2:RotateAroundAxis(angles:Forward(), -90)
+			Shadow(rag, 2, 0.001, ang2, FORCE_ARM, FORCE_ARM_DUMP)
+			Shadow(rag, 6, 0.001, ang2, FORCE_ARM, FORCE_ARM_DUMP)
+			ang2:RotateAroundAxis(ang2:Forward(), 135)
+			if not (held and not wepLeft) then ang2:RotateAroundAxis(ang2:Up(), 20) end
+			Shadow(rag, 7, 0.001, ang2, FORCE_ARM * 2, FORCE_ARM_DUMP, rhand:GetPos() + ang2:Forward() * 15 + velAdd, HSPEED, 50)
+			if ply:WaterLevel() == 1 then Shadow(rag, 1, 0.001, nil, nil, nil, rhand:GetPos(), 5, 0) end
 		end
+		
 		if forward or back then
 			PullWithHand(rag, rag.ConsRH, angles2, forward, dt)
 			PullWithHand(rag, rag.ConsLH, angles2, forward, dt)
