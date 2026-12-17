@@ -3,13 +3,12 @@ if SERVER then AddCSLuaFile() end
 WR = WR or {}
 local WR = WR
 
-local K = {HANDL = 1, HANDR = 2, GRABL = 4, GRABR = 8, ROLLL = 16, ROLLR = 32, PULL = 64, PUSH = 128, WEPL = 256, TENSE = 512, LEGS = 1024, USE = 2048}
+local K = {HANDL = 1, HANDR = 2, GRABL = 4, GRABR = 8, ROLLL = 16, ROLLR = 32, PULL = 64, PUSH = 128, WEPL = 256, TENSE = 512, LEGS = 1024}
 WR.K = K
 
 WR.Binds = {
 	{id = "toggle", label = "Рэгдолл вкл/выкл", def = KEY_G},
 	{id = "tense", bit = K.TENSE, label = "Напрячь тело (торс следует за мышью)", def = KEY_E},
-	{id = "use", bit = K.USE, label = "Использовать объект (дверь, кнопка, оружие, машина)", def = KEY_X},
 	{id = "legs", bit = K.LEGS, label = "Ноги", def = KEY_LCONTROL},
 	{id = "handl", bit = K.HANDL, label = "Левая рука: поднять", def = MOUSE_LEFT},
 	{id = "handr", bit = K.HANDR, label = "Правая рука: поднять", def = MOUSE_RIGHT},
@@ -27,9 +26,9 @@ WR.Binds = {
 WR.Settings = {
 	{name = "wr_enabled",           kind = "bool", def = "1",   min = 0,   max = 1,    label = "Рагдол разрешён"},
 	{name = "wr_fall_damage",       kind = "bool", def = "1",   min = 0,   max = 1,    label = "Урон от ударов о мир / падения в рагдоле"},
-	{name = "wr_fall_dmg_scale",    kind = "num",  def = "0.5",   min = 0,   max = 1,    dec = 2, label = "Множитель урона от падения"},
+	{name = "wr_fall_dmg_scale",    kind = "num",  def = "1",   min = 0,   max = 5,    dec = 2, label = "Множитель урона от падения"},
 	{name = "wr_fall_dmg_minspeed", kind = "num",  def = "580", min = 100, max = 1500, dec = 0, label = "Безопасная скорость удара"},
-	{name = "wr_damage_mult",       kind = "num",  def = "0.45",   min = 0,   max = 1,    dec = 2, label = "Множитель получаемого урона в рагдоле"},
+	{name = "wr_damage_mult",       kind = "num",  def = "1",   min = 0,   max = 5,    dec = 2, label = "Множитель получаемого урона в рагдоле"},
 	{name = "wr_autofall",          kind = "bool", def = "1",   min = 0,   max = 1,    label = "Падая в воздухе, становиться рагдолом"},
 	{name = "wr_autofall_speed",    kind = "num",  def = "500", min = 200, max = 2000, dec = 0, label = "Скорость падения для авто-рагдола"},
 	{name = "wr_auto_getup",        kind = "num",  def = "0",   min = 0,   max = 30,   dec = 1, label = "Авто-вставание после авто-рагдола, сек (0 = вручную)"},
@@ -38,20 +37,18 @@ WR.Settings = {
 	{name = "wr_getup_maxspeed",    kind = "num",  def = "200", min = 0,   max = 1000, dec = 0, label = "Макс. скорость тела для вставания"},
 	{name = "wr_allow_weapons",     kind = "bool", def = "1",   min = 0,   max = 1,    label = "Оружие в руках рагдола"},
 	{name = "wr_muzzle_aim",        kind = "bool", def = "1",   min = 0,   max = 1,    label = "Пули летят в точку прицела (иначе строго по стволу)"},
-	{name = "wr_arm_force",         kind = "num",  def = "100", min = 100, max = 5000, dec = 0, label = "Сила рук"},
-	{name = "wr_elbow_l",           kind = "num",  def = "-45", min = -180, max = 180, dec = 0, label = "Поворот левого локтя (градусы)"},
-	{name = "wr_elbow_r",           kind = "num",  def = "-110", min = -180, max = 180, dec = 0, label = "Поворот правого локтя (в эталоне -90, меньше = выше и правее)"},
+	{name = "wr_arm_force",         kind = "num",  def = "500", min = 100, max = 5000, dec = 0, label = "Сила рук"},
 	{name = "wr_roll_power",        kind = "num",  def = "1",   min = 0,   max = 5,    dec = 2, label = "Сила разворота (A / D)"},
-	{name = "wr_grip_force",        kind = "num",  def = "100000", min = 0, max = 100000, dec = 0, label = "Сила сжатия рук (0 = не разжимаются)"},
-	{name = "wr_pull_force",        kind = "num",  def = "0.65", min = 0, max = 1,    dec = 2, label = "Сила тяги рук (W / S)"},
-	{name = "wr_swim_power",        kind = "num",  def = "0",   min = 0,   max = 1,    dec = 2, label = "Сила плавания в рагдоле"},
+	{name = "wr_grip_force",        kind = "num",  def = "250000", min = 0, max = 2000000, dec = 0, label = "Сила сжатия рук (0 = не разжимаются)"},
+	{name = "wr_pull_force",        kind = "num",  def = "1",   min = 0.1, max = 5,    dec = 2, label = "Сила тяги рук (W / S)"},
 	{name = "wr_hull_width",        kind = "num",  def = "16",  min = 4,   max = 20,   dec = 0, label = "Ширина коллайдера игрока вне рагдола, по умолчанию: 16"},
 	{name = "wr_hull_height",       kind = "num",  def = "72",  min = 16,  max = 100,  dec = 0, label = "Высота коллайдера игрока вне рагдола, по умолчанию: 72"},
 	{name = "wr_eye_down",          kind = "num",  def = "0",   min = -5,  max = 10,   dec = 1, label = "Смещение камеры вниз"},
+	{name = "wr_flashlight_fov", kind = "num", def = "100", min = 10, max = 170, dec = 0, label = "FOV фонарика в рэгдолле (по умолчанию: 100)"},
+	{name = "wr_cam_margin",     kind = "num", def = "8",  min = 1,  max = 10,  dec = 1, label = "Отступ камеры от стен (анти-клиппинг)"},
 
 	{name = "wr_freecam",  kind = "bool", def = "1", label = "Камера без ограничений по осям (в рагдоле)", client = true},
 	{name = "wr_wep_left", kind = "bool", def = "0", label = "Оружие в левой руке", client = true},
-	{name = "wr_death_pov", kind = "bool", def = "1", label = "Смерть от первого лица", client = true},
 	{name = "wr_hide_head", kind = "bool", def = "1", label = "Скрывать свою голову", client = true},
 	{name = "wr_hud",      kind = "bool", def = "1", label = "Кружки рук на экране", client = true, hud = true},
 	{name = "wr_hud_x",    kind = "num", def = "0.5",  min = 0,  max = 1,   dec = 3, client = true, hidden = true},
@@ -73,11 +70,6 @@ end
 if CLIENT then
 	for _, b in ipairs(WR.Binds) do
 		CV["bind_" .. b.id] = CreateClientConVar("wr_bind_" .. b.id, tostring(b.def), true, false)
-	end
-	-- один раз переносим старое значение по умолчанию (средняя кнопка) на Mouse 5
-	if cookie.GetNumber("wr_fire_m5", 0) == 0 then
-		if CV.bind_fire1:GetInt() == MOUSE_MIDDLE then CV.bind_fire1:SetString(tostring(MOUSE_5)) end
-		cookie.Set("wr_fire_m5", "1")
 	end
 end
 
@@ -151,6 +143,25 @@ function WR.Key(ply, b)
 	return bit.band(ply.WR_Keys or 0, b) ~= 0
 end
 
+local function ClipEye(from, eye)
+	local m = CV.wr_cam_margin:GetFloat()
+	for _ = 1, 3 do
+		local tr = util.TraceHull({
+			start = from,
+			endpos = eye,
+			mins = Vector(-m, -m, -m),
+			maxs = Vector(m, m, m),
+			mask = MASK_SOLID_BRUSHONLY,
+		})
+		-- если торс уже слишком близко к стене, пробуем меньший отступ
+		if not tr.StartSolid then
+			return tr.Hit and tr.HitPos or eye
+		end
+		m = m * 0.5
+	end
+	return eye
+end
+
 function WR.EyePos(rag)
 	local hb = rag:LookupBone(BONES[10])
 	if not hb then return end
@@ -165,6 +176,9 @@ function WR.EyePos(rag)
 	end
 	local ep, ea = LocalToWorld(rag.WR_ELP, rag.WR_ELA, hp, ha)
 	local eye = ep + ea:Forward() - ea:Up() * CV.wr_eye_down:GetFloat()
+	local sb = rag:LookupBone(BONES[1])
+	local sp = sb and rag:GetBonePosition(sb)
+	if sp then eye = ClipEye(sp, eye) end
 	return eye, ea
 end
 
@@ -207,7 +221,7 @@ hook.Add("Initialize", "WR_Props", function()
 			local ent = net.ReadEntity()
 			if not IsValid(ent) or not ent:IsPlayer() then return end
 			if ent ~= ply and not ply:IsAdmin() then return end
-			WR.Toggle(ent, ent ~= ply)
+			WR.Toggle(ent, true)
 		end,
 	})
 end)
@@ -401,8 +415,8 @@ local function RotVec(v, axis, deg)
 end
 
 local ARMS = {
-	L = {up = 3, fore = 4, hand = 5, cv = "wr_elbow_l"},
-	R = {up = 2, fore = 6, hand = 7, cv = "wr_elbow_r"},
+	L = {up = 3, fore = 4, hand = 5, roll = -45},
+	R = {up = 2, fore = 6, hand = 7, roll = -90},
 }
 
 local function ArmGravity(rag, S, reaching)
@@ -432,12 +446,12 @@ end
 local function Reach(ply, rag, S, angles, holding, duck, velAdd)
 	local hand = rag:GetPhysicsObjectNum(PhysNum(rag, S.hand))
 	if not IsValid(hand) then return end
-	local arm = CV.wr_arm_force:GetFloat() * 5 * (rag.WR_MassK or 1)
+	local arm = CV.wr_arm_force:GetFloat()
 	local armD = arm * 0.75
 
 	local f1 = angles:Forward()
 	local up0 = angles:Up()
-	local u1 = RotVec(up0, f1, CV[S.cv]:GetFloat())
+	local u1 = RotVec(up0, f1, S.roll)
 	local armAng = f1:AngleEx(u1)
 	Shadow(rag, S.up, 0.002, armAng, arm * 1.5, armD * 1.5)
 	Shadow(rag, S.fore, 0.002, armAng, arm * 1.5, armD * 1.5)
@@ -465,11 +479,7 @@ local function Reach(ply, rag, S, angles, holding, duck, velAdd)
 	Shadow(rag, S.hand, 0.001, handAng, arm * 3, arm * 3.6, target, math.min(500, 6 / engine.TickInterval()), 50)
 end
 
--- E: торс и голова за камерой. Без E за камерой идёт только голова
-local function TorsoHead(rag, angles, tense, duck, rifle, soft)
-	-- в узком месте мышцы слабеют, иначе голова упирается в стену и клинит всё тело
-	local k = soft and 0.5 or 1
-	local mk = rag.WR_MassK or 1
+local function TorsoHead(rag, angles, tense, duck, rifle)
 	if tense then
 		local a = Angle(angles.p, angles.y, angles.r)
 		if rifle then a:RotateAroundAxis(a:Up(), 30) end
@@ -477,23 +487,13 @@ local function TorsoHead(rag, angles, tense, duck, rifle, soft)
 		a:RotateAroundAxis(a:Forward(), 90)
 		a:RotateAroundAxis(a:Up(), 90)
 		a:RotateAroundAxis(a:Forward(), rifle and 120 or 180)
-		Shadow(rag, 1, 0.1, a, 80 * k * mk, 20 * k * mk)
+		Shadow(rag, 1, 0.1, a, 80, 20)
 	end
 	local h = Angle(angles.p, angles.y, angles.r)
 	if tense and duck then h:RotateAroundAxis(h:Right(), -90) end
 	h:RotateAroundAxis(h:Forward(), 90)
 	h:RotateAroundAxis(h:Up(), 90)
-	Shadow(rag, 10, 0.1, h, 100 * k * mk, 60 * k * mk)
-end
-
-local HEADBOX = Vector(4, 4, 4)
-local function IsTight(ply, rag)
-	local p = rag:GetPhysicsObjectNum(PhysNum(rag, 10))
-	if not IsValid(p) then return false end
-	local pos = p:GetPos()
-	local t = util.TraceHull({start = pos, endpos = pos, mins = -HEADBOX, maxs = HEADBOX,
-		filter = {rag, ply, rag.WR_Prop}, mask = MASK_SOLID_BRUSHONLY})
-	return t.StartSolid
+	Shadow(rag, 10, 0.1, h, 100, 60)
 end
 
 local function Legs(rag, angles2, la, ra)
@@ -543,7 +543,10 @@ end
 local DIRS = {Vector(1, 0, 0), Vector(-1, 0, 0), Vector(0, 1, 0), Vector(0, -1, 0), Vector(0, 0, 1), Vector(0, 0, -1)}
 
 local USEHULL = Vector(6, 6, 6)
-local function UseEnt(ply, ent)
+local function HandUse(ply, rag, hand)
+	local tr = util.TraceHull({start = hand:GetPos(), endpos = hand:GetPos(), mins = -USEHULL, maxs = USEHULL,
+		filter = {rag, ply, rag.WR_Prop, game.GetWorld()}, mask = MASK_SOLID})
+	local ent = tr.Entity
 	if not IsValid(ent) then return end
 	if ent:IsVehicle() then
 		WR.Release(ply, "up")
@@ -556,32 +559,18 @@ local function UseEnt(ply, ent)
 	elseif not SKIP_USE[ent:GetClass()] then
 		ent:Use(ply, ply, USE_TOGGLE, 1)
 	end
-	return false
-end
-
--- X: сначала то, что под кистью, иначе то, на что смотрит камера
-local function UseKey(ply, rag)
-	local down = WR.Key(ply, K.USE)
-	local pressed = down and not rag.WR_UseWas
-	rag.WR_UseWas = down
-	if not pressed then return end
-	for _, n in ipairs({7, 5}) do
-		local h = rag:GetPhysicsObjectNum(PhysNum(rag, n))
-		if IsValid(h) then
-			local tr = util.TraceHull({start = h:GetPos(), endpos = h:GetPos(), mins = -USEHULL, maxs = USEHULL,
-				filter = {rag, ply, rag.WR_Prop, game.GetWorld()}, mask = MASK_SOLID})
-			if IsValid(tr.Entity) then return UseEnt(ply, tr.Entity) end
-		end
-	end
-	local from = WR.EyePos(rag) or ply:GetShootPos()
-	local tr = util.TraceLine({start = from, endpos = from + WR.ViewAng(ply):Forward() * 90, filter = {ply, rag, rag.WR_Prop}, mask = MASK_SOLID})
-	return UseEnt(ply, tr.Entity)
 end
 
 local function Grip(ply, rag, left)
 	local field = left and "WR_ConsL" or "WR_ConsR"
 	local cons = rag[field]
 	local want = WR.Key(ply, left and K.GRABL or K.GRABR)
+	local pressed = want and not rag[field .. "Was"]
+	rag[field .. "Was"] = want
+	if pressed then
+		local h = rag:GetPhysicsObjectNum(PhysNum(rag, left and 5 or 7))
+		if IsValid(h) and HandUse(ply, rag, h) then return true end
+	end
 	if not want then
 		if IsValid(cons) then cons:Remove() end
 		return
@@ -591,14 +580,11 @@ local function Grip(ply, rag, left)
 	local hand = rag:GetPhysicsObjectNum(pn)
 	if not IsValid(hand) then return end
 	local hp = hand:GetPos()
-	local ha = hand:GetAngles()
 	local tr
-	for i = 1, 3 do
-		if not (tr and tr.Hit and not tr.HitSky) then
-			tr = util.TraceLine({start = hp, endpos = hp + ha:Right() * 6 + ha:Up() * (i - 2) * 3, filter = {rag, ply, rag.WR_Prop}, mask = MASK_SOLID})
-		end
+	for _, d in ipairs(DIRS) do
+		local t = util.TraceLine({start = hp, endpos = hp + d * 8, filter = {rag, ply, rag.WR_Prop}, mask = MASK_SOLID})
+		if t.Hit and not t.HitSky then tr = t break end
 	end
-	if not (tr.Hit and not tr.HitSky) then tr = nil end
 	if not tr then return end
 	local ent = tr.Entity
 	if not IsValid(ent) then ent = game.GetWorld() end
@@ -620,25 +606,14 @@ end
 
 local function Pull(rag, angles)
 	local pull, push = rag.WR_Pull, rag.WR_Push
-	local active = pull or push
-	-- клавиша набирает силу плавно и так же плавно отпускает
-	rag.WR_Ramp = math.Approach(rag.WR_Ramp or 0, active and 1 or 0, math.min(FrameTime(), 0.05) * (active and 4 or 8))
-	if active then rag.WR_PullMode = pull and 1 or -1 end
-	local ramp = rag.WR_Ramp
-	if ramp <= 0.01 then return end
-	pull = rag.WR_PullMode == 1
+	if not (pull or push) then return end
 	local a2 = Angle(angles.p, angles.y, angles.r)
-	a2:RotateAroundAxis(a2:Right(), 12)
+	a2:RotateAroundAxis(a2:Right(), 30)
 	local fwd = a2:Forward()
 	local torso = rag:GetPhysicsObjectNum(PhysNum(rag, 1))
 	if not IsValid(torso) then return end
-	local dt = math.min(FrameTime(), 0.05) / 0.015
-	local mul = CV.wr_pull_force:GetFloat() * ramp * (rag.WR_MassK or 1)
-	-- на весу сила слабее и гаснет по мере разгона, иначе на качелях улетаешь
-	local spd = torso:GetVelocity():Length()
-	if rag.WR_Touch == false then
-		mul = mul * 0.35 * math.Clamp(1 - (spd - 120) / 180, 0, 1)
-	end
+	local dt = FrameTime() / 0.015
+	local mul = CV.wr_pull_force:GetFloat()
 	for _, left in ipairs({true, false}) do
 		local cons = left and rag.WR_ConsL or rag.WR_ConsR
 		if IsValid(cons) then
@@ -652,6 +627,7 @@ local function Pull(rag, angles)
 				else
 					force = -fwd * 1200 * math.min(10 / math.max(diff:Length(), 1), 1) * dt * mul
 				end
+				hand:ApplyForceCenter(-force)
 				torso:ApplyForceCenter(force)
 			end
 		end
@@ -710,149 +686,9 @@ local function RollBody(ply, rag, dir)
 	end
 end
 
-local function InWater(pos)
-	return bit.band(util.PointContents(pos), CONTENTS_WATER) ~= 0
-end
-
-local function Bones(rag)
-	local t = {}
-	for i = 0, rag:GetPhysicsObjectCount() - 1 do
-		local p = rag:GetPhysicsObjectNum(i)
-		if IsValid(p) then t[#t + 1] = p end
-	end
-	return t
-end
-
-local function CenterVelocity(bones)
-	local v, total = Vector(0, 0, 0), 0
-	for _, p in ipairs(bones) do
-		local m = p:GetMass()
-		v = v + p:GetVelocity() * m
-		total = total + m
-	end
-	if total <= 0 then return v end
-	return v / total
-end
-
-local TOUCH = Vector(9, 9, 9)
-local function Touching(ply, rag, bones)
-	for _, p in ipairs(bones) do
-		local pos = p:GetPos()
-		local tr = util.TraceHull({start = pos, endpos = pos, mins = -TOUCH, maxs = TOUCH, filter = {rag, ply, rag.WR_Prop}, mask = MASK_SOLID})
-		if tr.Hit or tr.StartSolid then
-			local e = tr.Entity
-			return true, IsValid(e) and e:GetVelocity():Length() > 10
-		end
-	end
-	return false, false
-end
-
--- Мышцы не могут разогнать тело из ничего: без опоры центр масс летит только по инерции и гравитации.
--- Скорость не ограничивается, убирается лишь то, что добавили сами руки и ноги
-local function KeepMomentum(ply, rag, bones, cur, prev, dt)
-	local ct = CurTime()
-	local touch = rag.WR_Touch
-	if touch or (rag.WR_ContactT or 0) >= ct - 0.25 then return cur end
-	local excess = cur - (prev + Vector(0, 0, -GetConVar("sv_gravity"):GetFloat() * dt))
-	local len = excess:Length()
-	-- большие скачки это внешняя сила (батут, телепорт), их не трогаем
-	if len < 0.5 or len > 400 then return cur end
-	for _, p in ipairs(bones) do p:AddVelocity(-excess) end
-	return cur - excess
-end
-
-local function ApplyFallDamage(ply, amount)
-	if amount < 1 or not ply:Alive() then return end
-	local d = DamageInfo()
-	d:SetDamage(amount)
-	d:SetDamageType(DMG_FALL)
-	d:SetAttacker(game.GetWorld())
-	d:SetInflictor(game.GetWorld())
-	ply:TakeDamageInfo(d)
-end
-WR.ApplyFallDamage = ApplyFallDamage
-
-local function Swim(ply, rag, bones, cur, angles, dt)
-	local sign = 0
-	if WR.Key(ply, K.PULL) or WR.Key(ply, K.HANDL) or WR.Key(ply, K.HANDR) then sign = 1 end
-	if WR.Key(ply, K.PUSH) then sign = -1 end
-	local power = CV.wr_swim_power:GetFloat()
-	if sign == 0 or power <= 0 then return end
-	local dir = angles:Forward() * sign
-	if cur:Dot(dir) >= 220 * power then return end
-	for _, p in ipairs(bones) do
-		p:Wake()
-		p:AddVelocity(dir * (650 * power * dt))
-	end
-end
-
--- ноги, реально ушедшие внутрь стены, возвращаются наружу. Руки не трогаем: ими лезут через уступы
-local LIMBS = {9, 12, 13, 14}
-local function Unstick(rag)
-	local pel = rag:GetPhysicsObjectNum(PhysNum(rag, 0))
-	if not IsValid(pel) then return end
-	for _, n in ipairs(LIMBS) do
-		local p = rag:GetPhysicsObjectNum(PhysNum(rag, n))
-		if IsValid(p) and bit.band(util.PointContents(p:GetPos()), CONTENTS_SOLID) ~= 0 then
-			local tr = util.TraceLine({start = pel:GetPos(), endpos = p:GetPos(), mask = MASK_SOLID_BRUSHONLY})
-			if tr.Hit and not tr.StartSolid then
-				p:SetPos(tr.HitPos + tr.HitNormal * 3, true)
-				p:SetVelocityInstantaneous(Vector(0, 0, 0))
-			end
-		end
-	end
-end
-
--- пока тело под управлением (руки, хват, E), оно не скользит по инерции после отпускания клавиш.
--- Тяга при хвате не гасится, быстрые падения и удары тоже
-local function Damp(ply, rag, bones, cur, gripped)
-	if not rag.WR_Ctl or rag.WR_Reaching or cur:Length() > 350 then return end
-	if gripped and (rag.WR_Pull or rag.WR_Push) then return end
-	if not gripped and not rag.WR_Touch then return end
-	for _, p in ipairs(bones) do
-		local v = p:GetVelocity()
-		if gripped then
-			p:AddVelocity(-v * 0.1)
-		else
-			p:AddVelocity(Vector(-v.x * 0.12, -v.y * 0.12, 0))
-		end
-	end
-end
-
-local function Physics(ply, rag)
-	local ct = CurTime()
-	local bones = Bones(rag)
-	local cur = CenterVelocity(bones)
-	local pel = rag:GetPhysicsObjectNum(PhysNum(rag, 0))
-	if not IsValid(pel) then return end
-	local gripped = IsValid(rag.WR_ConsL) or IsValid(rag.WR_ConsR)
-	rag.WR_GripSince = gripped and (rag.WR_GripSince or ct) or nil
-	local water = InWater(pel:GetPos())
-	rag.WR_Touch = Touching(ply, rag, bones) and true or false
-	local dt = ct - (rag.WR_LastT or ct)
-	rag.WR_LastT = ct
-	local prev = rag.WR_PrevV
-	local outside = rag.WR_Held or (rag.WR_Ext or 0) > ct
-	if prev and dt > 0 and dt < 0.1 then
-		if water then
-			Swim(ply, rag, bones, cur, WR.ViewAng(ply), dt)
-		elseif not gripped and not outside then
-			cur = KeepMomentum(ply, rag, bones, cur, prev, dt)
-		end
-		if not water and not outside then Damp(ply, rag, bones, cur, gripped) end
-	end
-	if cur:Length() > 3500 then cur = cur:GetNormalized() * 3500 end
-	rag.WR_PrevV = cur
-	rag.WR_Speed = cur:Length()
-	if gripped then rag.WR_LastGrip = ct end
-	Unstick(rag)
-end
-
 local function Control(ply, rag)
 	local ct = CurTime()
 	local angles = WR.ViewAng(ply)
-	Physics(ply, rag)
-	if ply.WR_Rag ~= rag then return end
 	SyncWeapon(ply, rag)
 	local hasWep = rag.WR_Info ~= nil
 	local wl = rag.WR_WepLeft
@@ -868,11 +704,9 @@ local function Control(ply, rag)
 	if rag:GetVelocity():Length() > 150 then velAdd = rag:GetPhysicsObject():GetVelocity() / 224 end
 
 	GripFingers(rag, hasWep and (wl and "L" or "R") or nil)
-	TorsoHead(rag, angles, tense, duck, rifle, IsTight(ply, rag))
+	TorsoHead(rag, angles, tense, duck, rifle)
 	-- HandUse мог посадить в транспорт, тогда тела уже нет
-	if UseKey(ply, rag) then return end
-	Grip(ply, rag, true)
-	Grip(ply, rag, false)
+	if Grip(ply, rag, true) or Grip(ply, rag, false) then return end
 	ArmGravity(rag, ARMS.L, raiseL)
 	ArmGravity(rag, ARMS.R, raiseR)
 	if raiseL and not IsValid(rag.WR_ConsL) then Reach(ply, rag, ARMS.L, angles, hasWep and wl, duck, velAdd) end
@@ -887,9 +721,6 @@ local function Control(ply, rag)
 	if rdir ~= 0 then rag.WR_RollUntil = ct + 0.8 end
 	if ct < (rag.WR_RollUntil or 0) then RollBody(ply, rag, rdir) end
 	Flail(rag)
-	rag.WR_Reaching = raiseL or raiseR
-	rag.WR_Ctl = raiseL or raiseR or tense or duck or WR.Key(ply, K.GRABL) or WR.Key(ply, K.GRABR)
-		or rag.WR_Pull or rag.WR_Push
 	UpdateWeapon(ply, rag, wl and raiseL or (not wl and raiseR))
 	PlacePlayer(ply, rag)
 	local pel = rag:GetPhysicsObjectNum(PhysNum(rag, 0))
@@ -923,41 +754,7 @@ local function FindStand(ply, rag, base)
 	return base + vector_up * 8
 end
 
--- место, где тело может встать: под тазом есть опора (или вода) и над ней помещается весь коллайдер
-local OFFSETS = {Vector(0, 0, 0), Vector(14, 0, 0), Vector(-14, 0, 0), Vector(0, 14, 0), Vector(0, -14, 0),
-	Vector(14, 14, 0), Vector(14, -14, 0), Vector(-14, 14, 0), Vector(-14, -14, 0)}
-function WR.StandPos(ply, rag)
-	local pel = rag:GetPhysicsObjectNum(PhysNum(rag, 0))
-	if not IsValid(pel) then return end
-	local from = pel:GetPos()
-	local w = math.Clamp(CV.wr_hull_width:GetFloat(), 4, 20)
-	local h = math.Clamp(CV.wr_hull_height:GetFloat(), 16, 100)
-	local mins, maxs = Vector(-w, -w, 0), Vector(w, w, h)
-	local filter = {ply, rag, rag.WR_Prop}
-	local water = bit.band(util.PointContents(from), CONTENTS_WATER) ~= 0
-	for _, off in ipairs(OFFSETS) do
-		local mid = from + off
-		if not util.TraceLine({start = from, endpos = mid, filter = filter, mask = MASK_PLAYERSOLID}).Hit then
-			local down = util.TraceHull({start = mid + vector_up * 8, endpos = mid - vector_up * 45,
-				mins = Vector(-4, -4, 0), maxs = Vector(4, 4, 1), filter = filter, mask = MASK_PLAYERSOLID})
-			local ground
-			if not down.StartSolid and down.Hit and down.HitNormal.z >= 0.7 then
-				ground = down.HitPos
-			elseif water then
-				ground = mid - vector_up * 36
-			end
-			if ground then
-				for lift = 1, 19, 6 do
-					local p = ground + vector_up * lift
-					local t = util.TraceHull({start = p, endpos = p, mins = mins, maxs = maxs, filter = filter, mask = MASK_PLAYERSOLID})
-					if not t.StartSolid and not t.Hit and util.IsInWorld(p) then return p end
-				end
-			end
-		end
-	end
-end
-
-function WR.Release(ply, mode, stand)
+function WR.Release(ply, mode)
 	if not IsValid(ply) then return end
 	local rag = ply.WR_Rag
 	ply.WR_Rag = nil
@@ -986,8 +783,12 @@ function WR.Release(ply, mode, stand)
 	ply.WR_View = nil
 	ply.WR_NoAuto = CurTime() + 1
 	Restore(ply)
+	if ply:GetNWBool("WR_FL") then
+		ply:SetNWBool("WR_FL", false)
+		if (mode == "up" or mode == "noclip") and ply:Alive() then ply:Flashlight(true) end
+	end
 	if mode == "up" and base then
-		ply:SetPos(stand or FindStand(ply, rag, base))
+		ply:SetPos(FindStand(ply, rag, base))
 		ply:SetVelocity(-ply:GetVelocity() + vel * 0.3)
 		ply:SetEyeAngles(Angle(eye.p, eye.y, 0))
 	elseif mode == "removed" and base then
@@ -998,7 +799,6 @@ function WR.Release(ply, mode, stand)
 	end
 	if IsValid(rag) then
 		if mode == "death" then
-			ply:SetNWEntity("WR_Death", rag)
 			SafeRemoveEntityDelayed(rag, 120)
 		else
 			rag:Remove()
@@ -1008,7 +808,7 @@ end
 
 function WR.Create(ply, auto)
 	if not CV.wr_enabled:GetBool() then return end
-	if not IsValid(ply) or not ply:Alive() or IsValid(ply.WR_Rag) or ply:InVehicle() then return end
+	if not IsValid(ply) or not ply:Alive() or IsValid(ply.WR_Rag) or ply:InVehicle() or ply:GetMoveType() == MOVETYPE_NOCLIP then return end
 	local rag = ents.Create("prop_ragdoll")
 	if not IsValid(rag) then return end
 	rag:SetModel(ply:GetModel())
@@ -1039,22 +839,12 @@ function WR.Create(ply, auto)
 		ph:SetVelocity(vel)
 		ph:Wake()
 	end
-	local origTotal = 0
-	for i = 0, rag:GetPhysicsObjectCount() - 1 do
-		local ph0 = rag:GetPhysicsObjectNum(i)
-		if IsValid(ph0) then origTotal = origTotal + ph0:GetMass() end
-	end
-	rag.WR_MassK = math.Clamp(origTotal / 114, 1, 40)
 	-- вес задаётся заново каждой кости, поэтому комбайн весит столько же, сколько обычный человек
 	for i = 0, rag:GetPhysicsObjectCount() - 1 do
 		local ph = rag:GetPhysicsObjectNum(i)
 		local bone = rag:TranslatePhysBoneToBone(i)
 		local name = bone >= 0 and rag:GetBoneName(bone)
-		if IsValid(ph) then
-			ph:SetMass((IDEAL_MASS[name] or 8) / 2)
-			-- голова не сталкивается ни с чем: не клинит в дырах и не мешает рукам
-			if name == "ValveBiped.Bip01_Head1" then ph:EnableCollisions(false) end
-		end
+		if IsValid(ph) then ph:SetMass((IDEAL_MASS[name] or 8) / 2) end
 	end
 	ply.WR_Rag = rag
 	ply.WR_View = nil
@@ -1075,54 +865,29 @@ function WR.Create(ply, auto)
 	ply:SetViewOffset(vector_up)
 	ply:SetViewOffsetDucked(vector_up)
 	ply:AllowFlashlight(true)
+	if ply:FlashlightIsOn() then
+		ply:Flashlight(false)
+		ply:SetNWBool("WR_FL", true)
+	end
 	rag:CallOnRemove("WR_Rel", function(e)
 		local p = e.WR_Ply
 		if IsValid(p) and p.WR_Rag == e then WR.Release(p, "removed") end
 	end)
 	rag:AddCallback("PhysicsCollide", function(e, data)
-		if not IsValid(e.WR_Ply) then return end
-		local ct = CurTime()
-		e.WR_ContactT = ct
+		local p = e.WR_Ply
+		if not IsValid(p) then return end
+		if not CV.wr_fall_damage:GetBool() then return end
 		local speed = data.Speed
-		if CV.wr_fall_damage:GetBool() and data.HitEntity:IsWorld() and (e.WR_NextFall or 0) < ct
-			and ct - (e.WR_LastGrip or -10) > 0.4 and not IsValid(e.WR_ConsL) and not IsValid(e.WR_ConsR) then
-			local n = math.abs(data.OurOldVelocity:Dot(data.HitNormal))
-			local safe = CV.wr_fall_dmg_minspeed:GetFloat()
-			-- конечность одна по себе быстрой быть может (взмах), считаем только когда летит всё тело
-			local limb = false
-			for _, i in ipairs({2, 3, 4, 5, 6, 7, 9, 12, 13, 14}) do
-				if data.PhysObject == e:GetPhysicsObjectNum(PhysNum(e, i)) then limb = true break end
-			end
-			if limb and (e.WR_Speed or 0) < safe * 0.6 then n = 0 end
-			if n > safe then
-				e.WR_NextFall = ct + 0.25
-				local amount = (n - safe) * 0.225 * CV.wr_fall_dmg_scale:GetFloat()
-				local owner = e.WR_Ply
-				timer.Simple(0, function()
-					if IsValid(owner) and owner.WR_Rag == e then WR.ApplyFallDamage(owner, amount) end
-				end)
-			end
-		end
-		if speed < 120 then return end
-		for _, n in ipairs({5, 7}) do
-			if data.PhysObject == e:GetPhysicsObjectNum(PhysNum(e, n)) and (e["WR_Dust" .. n] or 0) < ct then
-				e["WR_Dust" .. n] = ct + 0.25
-				local pos = Vector(data.HitPos.x, data.HitPos.y, data.HitPos.z)
-				timer.Simple(0, function()
-					local fx = EffectData()
-					fx:SetOrigin(pos)
-					fx:SetScale(0.4)
-					util.Effect("WheelDust", fx, true, true)
-					sound.Play("physics/body/body_medium_impact_soft" .. math.random(1, 7) .. ".wav", pos, 60, math.random(95, 110))
-				end)
-			end
-		end
-		if speed > 450 and (e.WR_NextSnd or 0) < ct then
-			e.WR_NextSnd = ct + 0.8
-			timer.Simple(0, function()
-				if IsValid(e) then e:EmitSound("physics/body/body_medium_impact_hard" .. math.random(1, 6) .. ".wav", 60, math.random(95, 115)) end
-			end)
-		end
+		local safe = CV.wr_fall_dmg_minspeed:GetFloat()
+		if speed < safe or (e.WR_NextHit or 0) > CurTime() then return end
+		local he = data.HitEntity
+		if IsValid(he) and (he == e.WR_GripEntL or he == e.WR_GripEntR) then return end
+		e.WR_NextHit = CurTime() + 0.4
+		local d = math.min((speed - safe) / 25, 100) * CV.wr_fall_dmg_scale:GetFloat()
+		if d < 1 then return end
+		timer.Simple(0, function()
+			if IsValid(p) and p:Alive() then p:TakeDamage(d, game.GetWorld(), game.GetWorld()) end
+		end)
 	end)
 end
 
@@ -1133,17 +898,9 @@ function WR.Toggle(ply, force)
 	local rag = ply.WR_Rag
 	if IsValid(rag) then
 		local ph = rag:GetPhysicsObject()
-		local stand
-		if not force then
-			local max = CV.wr_getup_maxspeed:GetFloat()
-			if IsValid(ph) and ph:GetVelocity():Length() > max then return end
-			stand = WR.StandPos(ply, rag)
-			if not stand then
-				ply:ChatPrint("Здесь не встать: нет опоры под ногами или что-то над головой.")
-				return
-			end
-		end
-		WR.Release(ply, "up", stand)
+		local max = CV.wr_getup_maxspeed:GetFloat()
+		if not force and IsValid(ph) and ph:GetVelocity():Length() > max then return end
+		WR.Release(ply, "up")
 	else
 		WR.Create(ply)
 	end
@@ -1177,16 +934,11 @@ hook.Add("Think", "WR_Think", function()
 				WR.Release(ply, "removed")
 			elseif not ply:Alive() then
 				WR.Release(ply, "death")
-			elseif not CV.wr_enabled:GetBool() then
+			elseif not CV.wr_enabled:GetBool() or ShouldAutoGetUp(rag) then
 				WR.Release(ply, "up")
 			else
-				local stand = ShouldAutoGetUp(rag) and WR.StandPos(ply, rag)
-				if stand then
-					WR.Release(ply, "up", stand)
-				else
-					local ok, err = pcall(Control, ply, rag)
-					if not ok then ErrorNoHalt("[wr_ragdoll] " .. tostring(err) .. "\n") end
-				end
+				local ok, err = pcall(Control, ply, rag)
+				if not ok then ErrorNoHalt("[wr_ragdoll] " .. tostring(err) .. "\n") end
 			end
 		elseif ShouldAutoFall(ply) then
 			WR.Create(ply, true)
@@ -1257,65 +1009,33 @@ hook.Add("PlayerUse", "WR_NoUse", function(ply)
 end)
 
 hook.Add("PlayerSwitchFlashlight", "WR_Fl", function(ply)
-	if IsValid(ply.WR_Rag) then return true end
+	if not IsValid(ply.WR_Rag) then return end
+
+	ply:SetNWBool("WR_FL", not ply:GetNWBool("WR_FL"))
+	ply:EmitSound("items/flashlight1.wav", 60)
+	return false
 end)
 
 hook.Add("PlayerNoClip", "WR_Noclip", function(ply, on)
 	if on and IsValid(ply.WR_Rag) then
-		if not (game.SinglePlayer() or ply:IsAdmin() or GetConVar("sbox_noclip"):GetBool()) then return false end
 		WR.Release(ply, "noclip")
 		return true
 	end
 end)
 
--- взрыв может прийти и на тело, и на скрытого игрока: толкаем и считаем урон один раз
-local function Blast(rag, dmg)
-	local ct = CurTime()
-	local inf = dmg:GetInflictor()
-	if rag.WR_BlastT == ct and rag.WR_BlastInf == inf then return false end
-	rag.WR_BlastT, rag.WR_BlastInf = ct, inf
-	local src = dmg:GetDamagePosition()
-	if src:IsZero() then src = IsValid(inf) and inf:GetPos() or rag:GetPos() end
-	if dmg:GetDamage() > 20 then DropGrips(rag) end
-	local power = math.min(dmg:GetDamage() * 9, 1200)
-	for _, p in ipairs(Bones(rag)) do
-		local dir = (p:GetPos() - src + Vector(0, 0, 24)):GetNormalized()
-		p:Wake()
-		p:AddVelocity(dir * power)
-	end
-	rag.WR_Ext = ct + 0.2
-	rag.WR_PrevV = nil
-	return true
-end
-
--- давить могут только транспорт, NPC, игроки и брошенные пропы. Двери, func_ и чужие трупы не в счёт
-local function RealCrush(dmg)
-	local inf = dmg:GetInflictor()
-	if not IsValid(inf) or inf:IsWorld() then return false end
-	local speed = inf:GetVelocity():Length()
-	if inf:IsVehicle() or inf:IsNPC() or inf:IsPlayer() then return speed > 100 end
-	return string.StartWith(inf:GetClass(), "prop_physics") and speed > 300
-end
-
 hook.Add("EntityTakeDamage", "WR_Dmg", function(ent, dmg)
+	-- взрыв задевает и тело, и невидимого игрока: считаем только тело
 	if ent:IsPlayer() then
-		local rag = ent.WR_Rag
-		if not IsValid(rag) or ent.WR_Fwd then return end
-		if dmg:IsDamageType(DMG_CRUSH) then return true end
-		if dmg:IsDamageType(DMG_BLAST) then
-			if not Blast(rag, dmg) then return true end
-			dmg:ScaleDamage(CV.wr_damage_mult:GetFloat())
-		end
+		if IsValid(ent.WR_Rag) and not ent.WR_Fwd and dmg:IsDamageType(DMG_BLAST) then return true end
 		return
 	end
 	local ply = ent.WR_Ply
 	if not IsValid(ply) or ent:GetClass() ~= "prop_ragdoll" then return end
-	if dmg:IsDamageType(DMG_BLAST) then
-		if not Blast(ent, dmg) then return true end
-	elseif dmg:GetAttacker() == ply then
-		return true
-	elseif dmg:IsDamageType(DMG_CRUSH) then
-		if not RealCrush(dmg) then return true end
+	if dmg:GetAttacker() == ply then return true end
+	if dmg:IsDamageType(DMG_CRUSH) then
+		-- удары о мир считает PhysicsCollide
+		local att = dmg:GetAttacker()
+		if not IsValid(att) or att:IsWorld() then return true end
 		dmg:SetDamage(math.min(dmg:GetDamage() * 0.1, 12))
 	end
 	dmg:ScaleDamage(CV.wr_damage_mult:GetFloat())
@@ -1326,25 +1046,6 @@ hook.Add("EntityTakeDamage", "WR_Dmg", function(ent, dmg)
 	end
 	dmg:SetDamage(0)
 	return true
-end)
-
--- пока тело держат физганом или гравипушкой, инерцию не трогаем
-local function Held(ent, on)
-	if not IsValid(ent) or not IsValid(ent.WR_Ply) then return end
-	ent.WR_Held = on
-	ent.WR_PrevV = nil
-end
-hook.Add("OnPhysgunPickup", "WR_Held", function(_, ent) Held(ent, true) end)
-hook.Add("PhysgunDrop", "WR_Held", function(_, ent) Held(ent, false) end)
-hook.Add("GravGunOnPickedUp", "WR_Held", function(_, ent) Held(ent, true) end)
-hook.Add("GravGunOnDropped", "WR_Held", function(_, ent) Held(ent, false) end)
-hook.Add("GravGunPunt", "WR_Held", function(_, ent)
-	if IsValid(ent) and IsValid(ent.WR_Ply) then ent.WR_Ext = CurTime() + 0.5 end
-end)
-
--- свой рагдолл нельзя удалить инструментом, чтобы так не вставать где угодно
-hook.Add("CanTool", "WR_NoRemove", function(ply, tr, tool)
-	if tool == "remover" and IsValid(tr.Entity) and tr.Entity.WR_Ply == ply then return false end
 end)
 
 hook.Add("DoPlayerDeath", "WR_Death", function(ply)
@@ -1359,7 +1060,6 @@ hook.Add("PlayerSilentDeath", "WR_Silent", function(ply)
 end)
 
 hook.Add("PlayerSpawn", "WR_Spawn", function(ply)
-	ply:SetNWEntity("WR_Death", NULL)
 	if ply.WR_Rag then WR.Release(ply, "removed") end
 	ply.WR_HK = nil
 end)
@@ -1381,177 +1081,89 @@ end)
 
 else
 
--- голова уменьшается только у тебя, остальные видят рагдол целиком
--- GMod treats a NaN bone scale as hidden vertices instead of a pinched mesh.
-local HIDDEN_BONE_VALUE = 0 / 0
-local HIDDEN_SCALE = Vector(HIDDEN_BONE_VALUE, HIDDEN_BONE_VALUE, HIDDEN_BONE_VALUE)
-local NORMAL_SCALE = Vector(1, 1, 1)
-local headBoneKeywords = {
-	"head", "neck", "face", "jaw", "eye", "mouth", "hair", "hat", "glasses", "goggles", "mask", "scarf"
-}
 
-local hiddenRagdolls = {}
-local activeHiddenRagdoll
+local FLASH = {}
 
-local function GetHiddenState(ragdoll)
-	local state = hiddenRagdolls[ragdoll]
-	if state then return state end
-	state = {bones = {}, children = {}}
-	hiddenRagdolls[ragdoll] = state
-	return state
+local function KillFlash(ply)
+    local pt = FLASH[ply]
+    if pt then
+        if IsValid(pt) then pt:Remove() end
+        FLASH[ply] = nil
+    end
 end
 
-local function ShouldHideBone(boneName)
-	if not boneName then return false end
-	boneName = string.lower(boneName)
-	for _, keyword in ipairs(headBoneKeywords) do
-		if string.find(boneName, keyword, 1, true) then return true end
+function WR.UpdateFlash(ply, pos, ang)
+    local pt = FLASH[ply]
+
+    if not IsValid(pt) then
+        pt = ProjectedTexture()
+        pt:SetTexture("effects/flashlight001")
+        pt:SetNearZ(6)
+        pt:SetFarZ(1000)
+        pt:SetEnableShadows(true)
+        FLASH[ply] = pt
+    end
+
+    pt:SetFOV(math.Clamp(CV.wr_flashlight_fov:GetFloat(), 10, 170))
+    pt:SetPos(pos)
+    pt:SetAngles(ang)
+    pt:Update()
+end
+
+hook.Add("Think", "WR_Flash", function()
+    local me = LocalPlayer()
+
+    for _, ply in ipairs(player.GetAll()) do
+        local rag = ply:Alive() and ply:GetNWBool("WR_FL") and WR.GetRag(ply)
+
+        if not rag then
+            KillFlash(ply)
+        elseif ply ~= me then
+            local pos, ang = WR.EyePos(rag)
+
+            if pos then
+                WR.UpdateFlash(ply, pos, ang)
+            else
+                KillFlash(ply)
+            end
+        end
+    end
+
+    for ply in pairs(FLASH) do
+        if not IsValid(ply) then
+            KillFlash(ply)
+        end
+    end
+end)
+
+
+local function SetHead(ent, s)
+	local b = ent.WR_HB
+	if b == nil then
+		b = ent:LookupBone("ValveBiped.Bip01_Head1") or false
+		ent.WR_HB = b
 	end
-	return false
-end
-
-local function HideChildEntity(ent, state)
-	if not IsValid(ent) then return end
-	if state.children[ent] == nil then state.children[ent] = ent:GetNoDraw() end
-	ent:SetNoDraw(true)
-	for _, child in ipairs(ent:GetChildren()) do HideChildEntity(child, state) end
-end
-
-local function HideDeathHead(ragdoll)
-	if not IsValid(ragdoll) then return end
-	local state = GetHiddenState(ragdoll)
-	for boneID = 0, ragdoll:GetBoneCount() - 1 do
-		if ShouldHideBone(ragdoll:GetBoneName(boneID)) then
-			if state.bones[boneID] == nil then
-				state.bones[boneID] = ragdoll:GetManipulateBoneScale(boneID) or NORMAL_SCALE
-			end
-			ragdoll:ManipulateBoneScale(boneID, HIDDEN_SCALE)
-		end
-	end
-	for _, child in ipairs(ragdoll:GetChildren()) do HideChildEntity(child, state) end
-end
-
-local function RestoreDeathHead(ragdoll)
-	local state = hiddenRagdolls[ragdoll]
-	if not state then return end
-	if IsValid(ragdoll) then
-		for boneID, scale in pairs(state.bones) do ragdoll:ManipulateBoneScale(boneID, scale) end
-	end
-	for ent, noDraw in pairs(state.children) do
-		if IsValid(ent) then ent:SetNoDraw(noDraw) end
-	end
-	hiddenRagdolls[ragdoll] = nil
-end
-
-local function RestoreOtherRagdolls(activeRagdoll)
-	for ragdoll in pairs(hiddenRagdolls) do
-		if ragdoll ~= activeRagdoll or not IsValid(ragdoll) then RestoreDeathHead(ragdoll) end
-	end
-end
-
-local function RestoreActiveDeathHead()
-	if not activeHiddenRagdoll then return end
-	RestoreDeathHead(activeHiddenRagdoll)
-	activeHiddenRagdoll = nil
-end
-
--- голову прячем на время кадра камеры и сразу возвращаем, чтобы её видели зеркала и мониторы
-local function HideForFrame(target)
-	HideDeathHead(target)
-	activeHiddenRagdoll = target
-	RestoreOtherRagdolls(target)
-end
-hook.Add("PostRender", "WR_RestoreHead", RestoreActiveDeathHead)
-hook.Add("HUDPaint", "WR_RestoreHead", RestoreActiveDeathHead)
-
--- голова и всё, что на ней, уменьшается только на твоём клиенте (как в эталоне), остальные видят рагдол целиком
--- голова уменьшается только на твоём клиенте при отрисовке (как в эталоне), остальные видят её целиком
-local vecSmall = Vector(0.001, 0.001, 0.001)
-local function HeadScale(ent, small)
-	if not small then
-		if ent.WR_HeadHook then
-			ent.RenderOverride = nil
-			ent.WR_HeadHook = nil
-		end
-		return
-	end
-	if ent.WR_HeadHook then return end
-	ent.WR_HeadHook = true
-	ent.RenderOverride = function(self)
-		if WR.GetRag(LocalPlayer()) ~= self or not CV.wr_hide_head:GetBool() then
-			self.RenderOverride = nil
-			self.WR_HeadHook = nil
-			self:SetupBones()
-			self:DrawModel()
-			return
-		end
-		local hb = self:LookupBone("ValveBiped.Bip01_Head1")
-		if hb then
-			self:SetupBones()
-			-- голова и все кости под ней (волосы, шляпа, очки) сжимаются на месте
-			if not self.WR_HeadBones then
-				local list = {}
-				for b = 0, self:GetBoneCount() - 1 do
-					local par = b
-					while par and par >= 0 do
-						if par == hb then list[#list + 1] = b break end
-						par = self:GetBoneParent(par)
-					end
-				end
-				self.WR_HeadBones = list
-			end
-			for _, b in ipairs(self.WR_HeadBones) do
-				local m = self:GetBoneMatrix(b)
-				if m then
-					m:SetScale(vecSmall)
-					self:SetBoneMatrix(b, m)
-				end
-			end
-		end
-		self:DrawModel()
+	if not b then return end
+	-- сравниваем с реальным значением: сервер мог перезаписать манипуляции костей
+	local cur = ent:GetManipulateBoneScale(b)
+	if math.abs(cur.x - s) > 0.001 then
+		ent:ManipulateBoneScale(b, Vector(s, s, s))
 	end
 end
 
-local function DeathCalc(target, fov)
-	local view = target:GetAttachment(target:LookupAttachment("eyes"))
-	if not view then return end
-	HideForFrame(target)
-	return {origin = view.Pos, angles = view.Ang, fov = fov, znear = 1}
-end
-
--- после вставания, смерти и возрождения камера всегда возвращается в обычное положение
-local wasActive, wasDead
-hook.Add("Think", "WR_CamReset", function()
+local lastHead
+local function UpdateHead()
 	local ply = LocalPlayer()
 	if not IsValid(ply) then return end
-	if WR.GetRag(ply) then
-		wasActive = true
-		wasDead = false
-		return
+	local rag = ply:Alive() and CV.wr_hide_head:GetBool() and WR.GetRag(ply) or nil
+	if lastHead ~= rag then
+		if IsValid(lastHead) then SetHead(lastHead, 1) end
+		lastHead = rag
 	end
-	if not ply:Alive() then
-		if wasActive or WR.View then wasDead = true end
-		wasActive = true
-		return
-	end
-	if wasActive then
-		wasActive = nil
-		local a = ply:EyeAngles()
-		if not wasDead and WR.View then a = WR.EngineAng(WR.View) end
-		wasDead = nil
-		WR.View, WR.Roll, WR.UpEnd, WR.WasRag = nil, 0, nil, nil
-		ply:SetEyeAngles(Angle(math.Clamp(math.NormalizeAngle(a.p), -89, 89), a.y, 0))
-	end
-end)
-
-timer.Create("WR_PCSync", 0.25, 0, function()
-	for _, e in ipairs(ents.FindByClass("prop_ragdoll")) do
-		if not e.WR_PCSet and e:GetNWVector("WR_PC", nil) then
-			e.WR_PCSet = true
-			e.GetPlayerColor = function(s2) return s2:GetNWVector("WR_PC", Vector(1, 1, 1)) end
-		end
-	end
-end)
+	if rag and rag.WR_ELP then SetHead(rag, 0.05) end
+end
+hook.Add("Think", "WR_Head", UpdateHead)
+hook.Add("PreRender", "WR_Head", UpdateHead)
 
 hook.Add("OnEntityCreated", "WR_PC", function(e)
 	if IsValid(e) and e:GetClass() == "prop_ragdoll" then
@@ -1567,25 +1179,13 @@ hook.Add("CalcView", "WR_Cam", function(ply, origin, angles, fov)
 	if GetViewEntity() ~= ply then return end
 	local rag = ply:Alive() and WR.GetRag(ply)
 	local ct = CurTime()
-	if not ply:Alive() then
-		if CV.wr_death_pov:GetBool() then
-			local corpse = ply:GetNWEntity("WR_Death")
-			if not IsValid(corpse) then corpse = ply:GetRagdollEntity() end
-			local spec = ply:GetObserverTarget()
-			if IsValid(corpse) and (corpse == spec or not IsValid(spec)) then return DeathCalc(corpse, fov) end
-			if IsValid(spec) and spec:GetClass() == "prop_ragdoll" then return DeathCalc(spec, fov) end
-		end
-		RestoreOtherRagdolls()
-		return
-	end
 	if not rag then
-		RestoreOtherRagdolls()
 		if WR.WasRag then
 			WR.WasRag = nil
-			WR.UpEnd = ct + 0.7
+			WR.UpEnd = ct + 0.4
 		end
 		if WR.UpEnd and ct < WR.UpEnd and WR.CamPos then
-			local f = 1 - (WR.UpEnd - ct) / 0.7
+			local f = 1 - (WR.UpEnd - ct) / 0.4
 			f = f * f * (3 - 2 * f)
 			return {
 				origin = LerpVector(f, WR.CamPos, origin),
@@ -1598,8 +1198,6 @@ hook.Add("CalcView", "WR_Cam", function(ply, origin, angles, fov)
 	end
 	local eye, ea = WR.EyePos(rag)
 	if not eye then return end
-	HeadScale(rag, CV.wr_hide_head:GetBool())
-	RestoreOtherRagdolls()
 	local ang
 	local free = CV.wr_freecam:GetBool() and WR.View
 	if free then
@@ -1619,10 +1217,13 @@ hook.Add("CalcView", "WR_Cam", function(ply, origin, angles, fov)
 	end
 	WR.WasRag = true
 	WR.CamPos = eye
-	RestoreOtherRagdolls()
-	return {origin = eye, angles = ang, fov = fov, znear = 0.5, drawviewer = false}
+	if ply:GetNWBool("WR_FL") then
+		WR.UpdateFlash(ply, eye, ang)
+	end
+	return {origin = eye, angles = ang, fov = fov, drawviewer = false}
 end)
 
+-- мышь вращает камеру вокруг её собственных осей: ни упора, ни переворотов
 local rollUntil = 0
 hook.Add("InputMouseApply", "WR_FreeLook", function(cmd, x, y, ang)
 	local ply = LocalPlayer()
