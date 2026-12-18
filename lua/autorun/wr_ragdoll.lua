@@ -45,7 +45,7 @@ WR.Settings = {
 	{name = "wr_hull_height",       kind = "num",  def = "72",  min = 16,  max = 100,  dec = 0, label = "Высота коллайдера игрока вне рагдола, по умолчанию: 72"},
 	{name = "wr_eye_down",          kind = "num",  def = "0",   min = -5,  max = 10,   dec = 1, label = "Смещение камеры вниз"},
 	{name = "wr_flashlight_fov", kind = "num", def = "100", min = 10, max = 170, dec = 0, label = "FOV фонарика в рэгдолле (по умолчанию: 100)"},
-	{name = "wr_cam_margin",     kind = "num", def = "8",  min = 1,  max = 10,  dec = 1, label = "Отступ камеры от стен (анти-клиппинг)"},
+	{name = "wr_cam_margin",     kind = "num", def = "8",  min = 1,  max = 20,  dec = 1, label = "Отступ камеры от стен (анти-клиппинг)"},
 
 	{name = "wr_freecam",  kind = "bool", def = "1", label = "Камера без ограничений по осям (в рагдоле)", client = true},
 	{name = "wr_wep_left", kind = "bool", def = "0", label = "Оружие в левой руке", client = true},
@@ -1196,30 +1196,40 @@ hook.Add("CalcView", "WR_Cam", function(ply, origin, angles, fov)
 		WR.Roll = 0
 		return
 	end
-	local eye, ea = WR.EyePos(rag)
+local eye, ea = WR.EyePos(rag)
 	if not eye then return end
-	local ang
+ 
 	local free = CV.wr_freecam:GetBool() and WR.View
+	local ang
+ 
 	if free then
 		ang = Angle(free.p, free.y, free.r) + ply:GetViewPunchAngles()
 		WR.Roll = free.r
 	else
 		ang = Angle(angles.p, angles.y, 0)
+ 
+		-- крен плавно подтягивается к «верху» головы рагдола
+		local fwd = ang:Forward()
 		local up = ea:Up()
-		up = up - ang:Forward() * up:Dot(ang:Forward())
+		up = up - fwd * up:Dot(fwd)
+ 
 		if up:LengthSqr() > 0.01 then
 			up:Normalize()
 			local target = math.deg(math.atan2(up:Dot(ang:Right()), up:Dot(ang:Up())))
 			local r = WR.Roll or 0
 			WR.Roll = r + math.AngleDifference(target, r) * math.min(FrameTime() * 8, 1)
 		end
+ 
 		ang.r = WR.Roll or 0
 	end
+ 
 	WR.WasRag = true
 	WR.CamPos = eye
+ 
 	if ply:GetNWBool("WR_FL") then
 		WR.UpdateFlash(ply, eye, ang)
 	end
+ 
 	return {origin = eye, angles = ang, fov = fov, drawviewer = false}
 end)
 
