@@ -255,22 +255,12 @@ local function Build(panel)
 	local set = Section(panel, "Настройки рагдолла")
 	if not admin then Text(set, "Серые настройки меняет только админ.") end
 	for _, s in ipairs(WR.Settings) do
-		if not s.hud and not s.hidden then AddSetting(set, s, admin) end
+		if not s.hud and not s.hidden and s.group ~= "hands" then AddSetting(set, s, admin) end
 	end
 
 	local hands = Section(panel, "Руки (кулаки)")
-	local super = LocalPlayer():IsSuperAdmin()
-	for _, h in ipairs({
-		{"wyldi_hands_autogive", "Выдавать руки при спавне"},
-		{"wyldi_hands_autoselect", "Автоматически брать руки в руки"},
-	}) do
-		local cvar = GetConVar(h[1])
-		CheckRow(hands, h[2], cvar and cvar:GetBool() or false, super, function(v)
-			net.Start("WyldiHands_SetConVar")
-			net.WriteString(h[1])
-			net.WriteBool(v)
-			net.SendToServer()
-		end)
+	for _, s in ipairs(WR.Settings) do
+		if s.group == "hands" then AddSetting(hands, s, admin) end
 	end
 
 	local pre = Section(panel, "Пресеты")
