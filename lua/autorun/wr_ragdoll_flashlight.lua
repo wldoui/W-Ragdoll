@@ -63,7 +63,7 @@ local function Reg()
 	for _, s in ipairs(SET) do
 		if not have[s.name] then
 			WR.CV[s.name] = cv[s.name]
-			table.insert(WR.Settings, {name = s.name, label = s.label, kind = s.kind, min = s.min, max = s.max, dec = s.dec, def = s.def, client = true, server = false})
+			table.insert(WR.Settings, {name = s.name, label = s.label, kind = s.kind, min = s.min, max = s.max, dec = s.dec, def = s.def, client = true, server = false, group = "light"})
 		end
 	end
 	return true

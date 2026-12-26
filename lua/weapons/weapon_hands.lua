@@ -32,7 +32,7 @@ local SETTINGS = {
     { k = "grab_force",   def = 10,  min = 2,   max = 30,   dec = 1, label = "Захват: жёсткость притяжения (больше = резче)" },
     { k = "grab_speed",   def = 600, min = 100, max = 2000, dec = 0, label = "Захват: макс. скорость предмета" },
     { k = "grab_angdamp", def = 3,   min = 0,   max = 10,   dec = 1, label = "Захват: гашение вращения (меньше = больше инерции и раскачки)" },
-    { k = "grab_maxmass", def = 300, min = 10,  max = 2000, dec = 0, label = "Захват: макс. масса предмета (тяжёлые двигаются медленнее)" },
+    { k = "grab_maxmass", def = 300, min = 10,  max = 2000, dec = 0, label = "Захват: масса, при которой сила подъёма падает вдвое (брать можно любое)" },
     { k = "grab_break",   def = 200, min = 60,  max = 600,  dec = 0, label = "Захват: на каком растяжении срывается" },
     { k = "grab_throw",   def = 700, min = 0,   max = 3000, dec = 0, label = "Захват: сила броска (клик ЛКМ = слабый, удержать ЛКМ = сильный)" },
     { k = "throw_charge", def = 0.8, min = 0.2, max = 3,    dec = 1, label = "Захват: сколько секунд держать ЛКМ для сильного броска" },
@@ -618,7 +618,6 @@ function SWEP:CanGrab(ent)
 
     local phys = ent:GetPhysicsObject()
     if not IsValid(phys) or not phys:IsMotionEnabled() then return false end
-    if phys:GetMass() > GV("grab_maxmass") then return false end
 
     return true
 end
@@ -687,7 +686,7 @@ function SWEP:ReleaseGrab(throw, charge)
 
         local owner = self:GetOwner()
         if throw and IsValid(owner) then
-            local mul = math.Clamp(1 - (phys:GetMass() / math.max(GV("grab_maxmass"), 1)) * 0.8, 0.2, 1)
+            local mul = math.Clamp(1 / (1 + phys:GetMass() / math.max(GV("grab_maxmass"), 1)), 0.05, 1)
             phys:AddVelocity(owner:GetAimVector() * GV("grab_throw") * Lerp(math.Clamp(charge or 0, 0, 1), 0.45, 2) * mul)
         end
         phys:Wake()
@@ -722,7 +721,7 @@ function SWEP:UpdateGrab(owner)
 
     local mass = phys:GetMass()
     local maxMass = math.max(GV("grab_maxmass"), 1)
-    local massMul = math.Clamp(1 - (mass / maxMass) * 0.9, 0.1, 1)
+    local massMul = math.Clamp(1 / (1 + mass / maxMass), 0.02, 1)
 
     local force = GV("grab_force")
     local speed = GV("grab_speed")
@@ -743,7 +742,7 @@ function SWEP:UpdateGrab(owner)
 
     -- гашение вращения
     local damp = math.min(1, GV("grab_angdamp") * dt)
-    if damp > 0 then
+    if damp > 0 and CurTime() > (self.GRotUntil or 0) then
         phys:AddAngleVelocity(-phys:GetAngleVelocity() * damp)
     end
 
@@ -818,34 +817,63 @@ function SWEP:Think()
     end
 end
 
-hook.Add("StartCommand", "WH_GrabWheel", function(ply, cmd)
+local function HeldWep(ply)
     local w = ply:GetActiveWeapon()
-    if not (IsValid(w) and w:GetClass() == "weapon_hands" and w.GetGrabEnt and IsValid(w:GetGrabEnt())) then
-        ply.WH_Rot = nil
-        return
-    end
+    if IsValid(w) and w:GetClass() == "weapon_hands" and w.GetGrabEnt and IsValid(w:GetGrabEnt()) then return w end
+end
+
+hook.Add("StartCommand", "WH_GrabWheel", function(ply, cmd)
+    local w = HeldWep(ply)
+    if not w then return end
     local wh = cmd:GetMouseWheel()
     if wh ~= 0 and SERVER then
         w:SetGrabDist(math.Clamp(w:GetGrabDist() + wh * 15, GRAB_MIN_DIST, GV("grab_range") * 1.5))
     end
     cmd:SetMouseWheel(0)
-
-    -- пока предмет в руках, E его вращает мышью (а не подбирает)
-    if cmd:KeyDown(IN_USE) then
-        if not ply.WH_Rot then ply.WH_Rot = true ply.WH_LockAng = cmd:GetViewAngles() end
-        cmd:RemoveKey(IN_USE)
-        local dx, dy = cmd:GetMouseX(), cmd:GetMouseY()
-        if SERVER and (dx ~= 0 or dy ~= 0) and IsValid(w.GPhys) then
-            local a = ply.WH_LockAng
-            local world = a:Up() * (-dx * 3) + a:Right() * (dy * 3)
-            w.GPhys:AddAngleVelocity(w.GPhys:WorldToLocalVector(world))
-            w.GPhys:Wake()
-        end
-        cmd:SetViewAngles(ply.WH_LockAng)
-    else
-        ply.WH_Rot = nil
-    end
+    cmd:RemoveKey(IN_USE)
 end)
+
+if SERVER then
+    util.AddNetworkString("WH_Rot")
+    net.Receive("WH_Rot", function(_, ply)
+        local dx, dy = net.ReadFloat(), net.ReadFloat()
+        local w = HeldWep(ply)
+        if not (w and IsValid(w.GPhys)) then return end
+        local phys = w.GPhys
+        local ang = ply:EyeAngles()
+        local k = 0.6 * math.Clamp(1 / (1 + phys:GetMass() / math.max(GV("grab_maxmass"), 1)) * 2, 0.2, 1)
+        local world = ang:Up() * (-dx * k) + ang:Right() * (dy * k)
+        phys:AddAngleVelocity(phys:WorldToLocalVector(world))
+        phys:Wake()
+        w.GRotUntil = CurTime() + 0.25
+    end)
+end
+
+if CLIENT then
+    -- зажатый E: мышь вращает предмет, а не взгляд
+    local sx, sy, nextSend = 0, 0, 0
+    hook.Add("InputMouseApply", "WH_GrabRotate", function(cmd, x, y, ang)
+        local ply = LocalPlayer()
+        local useDown = ply:KeyDown(IN_USE)
+        if not useDown then
+            local b = input.LookupBinding("+use")
+            local code = b and input.GetKeyCode(b)
+            useDown = code and code > 0 and input.IsButtonDown(code)
+        end
+        if not (IsValid(ply) and useDown and HeldWep(ply)) then sx, sy = 0, 0 return end
+        sx, sy = sx + x, sy + y
+        if CurTime() >= nextSend and (sx ~= 0 or sy ~= 0) then
+            nextSend = CurTime() + 0.03
+            net.Start("WH_Rot", true)
+            net.WriteFloat(sx)
+            net.WriteFloat(sy)
+            net.SendToServer()
+            sx, sy = 0, 0
+        end
+        cmd:SetViewAngles(ang)
+        return true
+    end)
+end
 
 hook.Add("PlayerUse", "WH_NoUseHeld", function(ply, ent)
     if IsValid(ent) and ent.WH_Held then return false end

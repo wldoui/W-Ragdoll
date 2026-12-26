@@ -112,41 +112,13 @@ local function OpenHudEditor()
 end
 concommand.Add("wr_hud_edit", OpenHudEditor)
 
--- ================== ПРЕСЕТЫ ==================
-local PFILE = "wr_presets.json"
-local function LoadPresets()
-	return util.JSONToTable(file.Read(PFILE, "DATA") or "{}") or {}
-end
-local function SavePresets(t)
-	file.Write(PFILE, util.TableToJSON(t, true))
-end
-local function Snapshot()
-	local t = {}
-	for _, b in ipairs(WR.Binds) do t["wr_bind_" .. b.id] = CV["bind_" .. b.id]:GetString() end
-	for _, s in ipairs(WR.Settings) do t[s.name] = CV[s.name]:GetString() end
-	return t
-end
+-- ================== СЕТЬ ==================
 local function SendServer(name, val)
 	net.Start("WR_Set")
 	net.WriteString(name)
 	net.WriteString(tostring(val))
 	net.SendToServer()
 end
-local function ApplyPreset(t)
-	local admin = LocalPlayer():IsAdmin()
-	for k, v in pairs(t) do
-		local srv
-		for _, s in ipairs(WR.Settings) do
-			if s.name == k and s.server then srv = true end
-		end
-		if srv then
-			if admin then SendServer(k, v) end
-		elseif GetConVar(k) then
-			RunConsoleCommand(k, tostring(v))
-		end
-	end
-end
-
 -- ================== МЕНЮ (Utilities -> W-Ragdoll) ==================
 local function Section(panel, name)
 	local f = vgui.Create("DForm")
@@ -254,10 +226,27 @@ local function Build(panel)
 		if s.hud then AddSetting(hud, s, admin) end
 	end
 
-	local set = Section(panel, "Настройки рагдолла")
-	if not admin then Text(set, "Серые настройки меняет только админ.") end
-	for _, s in ipairs(WR.Settings) do
-		if not s.hud and not s.hidden and s.group ~= "hands" then AddSetting(set, s, admin) end
+	if not admin then
+		local note = Section(panel, "Доступ")
+		Text(note, "Серые настройки меняет только админ.")
+	end
+	local GROUPS = {
+		{"main", "Рагдол: общее"},
+		{"body", "Тело и руки"},
+		{"damage", "Урон"},
+		{"weapon", "Оружие в руках рагдола"},
+		{"camera", "Камера и вид"},
+		{"light", "Фонарик"},
+		{"collider", "Коллайдер вне рагдола"},
+	}
+	for _, g in ipairs(GROUPS) do
+		local form
+		for _, s in ipairs(WR.Settings) do
+			if s.group == g[1] and not s.hud and not s.hidden then
+				form = form or Section(panel, g[2])
+				AddSetting(form, s, admin)
+			end
+		end
 	end
 
 	local hands = Section(panel, "Руки (кулаки)")
@@ -278,55 +267,6 @@ local function Build(panel)
 	for _, s in ipairs(WR.Settings) do
 		if s.group == "hands" and not s.hidden then AddSetting(hands, s, admin) end
 	end
-
-	local pre = Section(panel, "Пресеты")
-	local te = vgui.Create("DTextEntry")
-	te:SetPlaceholderText("Название пресета")
-	pre:AddItem(te)
-	local lv = vgui.Create("DListView")
-	lv:SetTall(120)
-	lv:AddColumn("Пресеты")
-	lv:SetMultiSelect(false)
-	pre:AddItem(lv)
-	local function fill()
-		lv:Clear()
-		for name in SortedPairs(LoadPresets()) do lv:AddLine(name) end
-	end
-	fill()
-	local function selected()
-		local id = lv:GetSelectedLine()
-		if not id then return end
-		return lv:GetLine(id):GetColumnText(1)
-	end
-	local function btn(text, fn)
-		local b = vgui.Create("DButton")
-		b:SetText(text)
-		b.DoClick = fn
-		pre:AddItem(b)
-	end
-	btn("Сохранить текущие", function()
-		local n = string.Trim(te:GetValue())
-		if n == "" then return end
-		local t = LoadPresets()
-		t[n] = Snapshot()
-		SavePresets(t)
-		fill()
-	end)
-	btn("Загрузить", function()
-		local n = selected()
-		local t = n and LoadPresets()[n]
-		if not t then return end
-		ApplyPreset(t)
-		timer.Simple(0.4, function() Build(panel) end)
-	end)
-	btn("Удалить", function()
-		local n = selected()
-		if not n then return end
-		local t = LoadPresets()
-		t[n] = nil
-		SavePresets(t)
-		fill()
-	end)
 end
 
 hook.Add("PopulateToolMenu", "WR_Tool", function()

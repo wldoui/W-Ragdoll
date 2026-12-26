@@ -76,3 +76,9 @@
 - W (pull) / S (push) separate: wr_pull_force / wr_push_force.
 - weapon_hands: no gravity disable, held ent = COLLISION_GROUP_WEAPON (WH_Held), E blocked for held ents and rotates them with mouse, red beam/circles.
 - wr_eye_down default -6.
+
+## Update: camera / UI / rotation
+- Camera offset = wr_cam_x/y/z (replicated, along eye-attachment axes; server uses WR.EyePos too). wr_eye_down and wr_freecam removed (free cam always on). Defaults x=1,y=0,z=6 = old behaviour.
+- Settings carry `group`; menu builds sections from groups (main/body/damage/weapon/camera/light/collider/hud/hands). Presets removed.
+- wr_tense_invert (client): TENSE bit computed client-side in WR_Keys send.
+- weapon_hands: any mass grabbable; lift factor 1/(1+mass/grab_maxmass). E held = client blocks view (InputMouseApply), sends WH_Rot deltas, server adds angular velocity; angdamp paused 0.25s after input.

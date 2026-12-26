@@ -25,37 +25,39 @@ WR.Binds = {
 }
 
 WR.Settings = {
-	{name = "wr_enabled",           kind = "bool", def = "1",   min = 0,   max = 1,    label = "Рагдол разрешён"},
-	{name = "wr_fall_damage",       kind = "bool", def = "1",   min = 0,   max = 1,    label = "Урон от ударов о мир / падения в рагдоле"},
-	{name = "wr_fall_dmg_scale",    kind = "num",  def = "0.5",   min = 0,   max = 1,    dec = 2, label = "Множитель урона от падения"},
-	{name = "wr_fall_dmg_minspeed", kind = "num",  def = "580", min = 100, max = 1500, dec = 0, label = "Безопасная скорость удара"},
-	{name = "wr_damage_mult",       kind = "num",  def = "0.45",   min = 0,   max = 1,    dec = 2, label = "Множитель получаемого урона в рагдоле"},
-	{name = "wr_autofall",          kind = "bool", def = "1",   min = 0,   max = 1,    label = "Падая в воздухе, становиться рагдолом"},
-	{name = "wr_autofall_speed",    kind = "num",  def = "500", min = 200, max = 2000, dec = 0, label = "Скорость падения для авто-рагдола"},
-	{name = "wr_auto_getup",        kind = "num",  def = "0",   min = 0,   max = 30,   dec = 1, label = "Авто-вставание после авто-рагдола, сек (0 = вручную)"},
-	{name = "wr_hit_ragdoll",       kind = "bool", def = "0",   min = 0,   max = 1,    label = "Рагдол от сильного удара"},
-	{name = "wr_hit_ragdoll_dmg",   kind = "num",  def = "25",  min = 1,   max = 200,  dec = 0, label = "Минимальный урон для рагдола от удара"},
-	{name = "wr_getup_maxspeed",    kind = "num",  def = "200", min = 0,   max = 1000, dec = 0, label = "Макс. скорость тела для вставания"},
-	{name = "wr_allow_weapons",     kind = "bool", def = "1",   min = 0,   max = 1,    label = "Оружие в руках рагдола"},
-	{name = "wr_muzzle_aim",        kind = "bool", def = "1",   min = 0,   max = 1,    label = "Пули летят в точку прицела (иначе строго по стволу)"},
-	{name = "wr_arm_force",         kind = "num",  def = "100", min = 100, max = 5000, dec = 0, label = "Сила рук"},
-	{name = "wr_elbow_l",           kind = "num",  def = "-45", min = -180, max = 180, dec = 0, label = "Поворот левого локтя (градусы)"},
-	{name = "wr_elbow_r",           kind = "num",  def = "-110", min = -180, max = 180, dec = 0, label = "Поворот правого локтя (в эталоне -90, меньше = выше и правее)"},
-	{name = "wr_roll_power",        kind = "num",  def = "1",   min = 0,   max = 5,    dec = 2, label = "Сила разворота (A / D)"},
-	{name = "wr_grip_force",        kind = "num",  def = "100000", min = 0, max = 100000, dec = 0, label = "Сила сжатия рук (0 = не разжимаются)"},
-	{name = "wr_pull_force",        kind = "num",  def = "0.65", min = 0, max = 1,    dec = 2, label = "Сила тяги к рукам (W)"},
-	{name = "wr_push_force",        kind = "num",  def = "0.65", min = 0, max = 1,    dec = 2, label = "Сила отталкивания от рук (S)"},
-	{name = "wr_swim_power",        kind = "num",  def = "0",   min = 0,   max = 1,    dec = 2, label = "Сила плавания в рагдоле"},
-	{name = "wr_hull_width",        kind = "num",  def = "16",  min = 4,   max = 20,   dec = 0, label = "Ширина коллайдера игрока вне рагдола, по умолчанию: 16"},
-	{name = "wr_hull_height",       kind = "num",  def = "72",  min = 16,  max = 100,  dec = 0, label = "Высота коллайдера игрока вне рагдола, по умолчанию: 72"},
-	{name = "wr_fatal_speed",       kind = "num",  def = "1400", min = 0, max = 3000, dec = 0, label = "Смертельная скорость удара о твёрдое (0 = выкл; в хвате тоже; застрявшее тело не умирает)"},
-	{name = "wr_eye_down",          kind = "num",  def = "-6",   min = -10,  max = 10,   dec = 1, label = "Смещение камеры вниз"},
+	{name = "wr_enabled", group = "main",           kind = "bool", def = "1",   min = 0,   max = 1,    label = "Рагдол разрешён"},
+	{name = "wr_fall_damage", group = "damage",       kind = "bool", def = "1",   min = 0,   max = 1,    label = "Урон от ударов о мир / падения в рагдоле"},
+	{name = "wr_fall_dmg_scale", group = "damage",    kind = "num",  def = "0.5",   min = 0,   max = 1,    dec = 2, label = "Множитель урона от падения"},
+	{name = "wr_fall_dmg_minspeed", group = "damage", kind = "num",  def = "580", min = 100, max = 1500, dec = 0, label = "Безопасная скорость удара"},
+	{name = "wr_damage_mult", group = "damage",       kind = "num",  def = "0.45",   min = 0,   max = 1,    dec = 2, label = "Множитель получаемого урона в рагдоле"},
+	{name = "wr_autofall", group = "main",          kind = "bool", def = "1",   min = 0,   max = 1,    label = "Падая в воздухе, становиться рагдолом"},
+	{name = "wr_autofall_speed", group = "main",    kind = "num",  def = "500", min = 200, max = 2000, dec = 0, label = "Скорость падения для авто-рагдола"},
+	{name = "wr_auto_getup", group = "main",        kind = "num",  def = "0",   min = 0,   max = 30,   dec = 1, label = "Авто-вставание после авто-рагдола, сек (0 = вручную)"},
+	{name = "wr_hit_ragdoll", group = "main",       kind = "bool", def = "0",   min = 0,   max = 1,    label = "Рагдол от сильного удара"},
+	{name = "wr_hit_ragdoll_dmg", group = "main",   kind = "num",  def = "25",  min = 1,   max = 200,  dec = 0, label = "Минимальный урон для рагдола от удара"},
+	{name = "wr_getup_maxspeed", group = "main",    kind = "num",  def = "200", min = 0,   max = 1000, dec = 0, label = "Макс. скорость тела для вставания"},
+	{name = "wr_allow_weapons", group = "weapon",     kind = "bool", def = "1",   min = 0,   max = 1,    label = "Оружие в руках рагдола"},
+	{name = "wr_muzzle_aim", group = "weapon",        kind = "bool", def = "1",   min = 0,   max = 1,    label = "Пули летят в точку прицела (иначе строго по стволу)"},
+	{name = "wr_arm_force", group = "body",         kind = "num",  def = "100", min = 100, max = 5000, dec = 0, label = "Сила рук"},
+	{name = "wr_elbow_l", group = "body",           kind = "num",  def = "-45", min = -180, max = 180, dec = 0, label = "Поворот левого локтя (градусы)"},
+	{name = "wr_elbow_r", group = "body",           kind = "num",  def = "-110", min = -180, max = 180, dec = 0, label = "Поворот правого локтя (в эталоне -90, меньше = выше и правее)"},
+	{name = "wr_roll_power", group = "body",        kind = "num",  def = "1",   min = 0,   max = 5,    dec = 2, label = "Сила разворота (A / D)"},
+	{name = "wr_grip_force", group = "body",        kind = "num",  def = "100000", min = 0, max = 100000, dec = 0, label = "Сила сжатия рук (0 = не разжимаются)"},
+	{name = "wr_pull_force", group = "body",        kind = "num",  def = "0.65", min = 0, max = 1,    dec = 2, label = "Сила тяги к рукам (W)"},
+	{name = "wr_push_force", group = "body",        kind = "num",  def = "0.65", min = 0, max = 1,    dec = 2, label = "Сила отталкивания от рук (S)"},
+	{name = "wr_swim_power", group = "body",        kind = "num",  def = "0",   min = 0,   max = 1,    dec = 2, label = "Сила плавания в рагдоле"},
+	{name = "wr_hull_width", group = "collider",        kind = "num",  def = "16",  min = 4,   max = 20,   dec = 0, label = "Ширина коллайдера игрока вне рагдола, по умолчанию: 16"},
+	{name = "wr_hull_height", group = "collider",       kind = "num",  def = "72",  min = 16,  max = 100,  dec = 0, label = "Высота коллайдера игрока вне рагдола, по умолчанию: 72"},
+	{name = "wr_fatal_speed", group = "damage",       kind = "num",  def = "1400", min = 0, max = 3000, dec = 0, label = "Смертельная скорость удара о твёрдое (0 = выкл; в хвате тоже; застрявшее тело не умирает)"},
 
-	{name = "wr_freecam",  kind = "bool", def = "1", label = "Камера без ограничений по осям (в рагдоле)", client = true},
-	{name = "wr_wep_left", kind = "bool", def = "0", label = "Оружие в левой руке", client = true},
-	{name = "wr_death_pov", kind = "bool", def = "1", label = "Смерть от первого лица", client = true},
-	{name = "wr_back_hint", kind = "bool", def = "1", label = "Показывать, лежишь на спине или на животе", client = true},
-	{name = "wr_hide_head", kind = "bool", def = "1", label = "Скрывать свою голову", client = true},
+	{name = "wr_cam_x", group = "camera",             kind = "num",  def = "1",  min = -30, max = 30, dec = 1, label = "Камера X: вперёд (+) / назад (-) от глаз"},
+	{name = "wr_cam_y", group = "camera",             kind = "num",  def = "0",  min = -30, max = 30, dec = 1, label = "Камера Y: вправо (+) / влево (-) от глаз"},
+	{name = "wr_cam_z", group = "camera",             kind = "num",  def = "6",  min = -30, max = 30, dec = 1, label = "Камера Z: вверх (+) / вниз (-) от глаз"},
+	{name = "wr_tense_invert", group = "body", kind = "bool", def = "0", label = "Инверсия напряжения: тело напряжено при зажатых ЛКМ/ПКМ, E расслабляет", client = true},
+	{name = "wr_wep_left", group = "weapon", kind = "bool", def = "0", label = "Оружие в левой руке", client = true},
+	{name = "wr_death_pov", group = "camera", kind = "bool", def = "1", label = "Смерть от первого лица", client = true},
+	{name = "wr_back_hint", group = "camera", kind = "bool", def = "1", label = "Показывать, лежишь на спине или на животе", client = true},
+	{name = "wr_hide_head", group = "camera", kind = "bool", def = "1", label = "Скрывать свою голову", client = true},
 	{name = "wr_hud",      kind = "bool", def = "1", label = "Кружки рук на экране", client = true, hud = true},
 	{name = "wr_hud_x",    kind = "num", def = "0.5",  min = 0,  max = 1,   dec = 3, client = true, hidden = true},
 	{name = "wr_hud_y",    kind = "num", def = "0.58", min = 0,  max = 1,   dec = 3, client = true, hidden = true},
@@ -162,7 +164,8 @@ function WR.EyePos(rag)
 	local ai = rag:LookupAttachment("eyes")
 	local att = ai > 0 and rag:GetAttachment(ai)
 	if att and att.Pos:DistToSqr(rag:GetPos()) < 90000 then
-		local eye = att.Pos + att.Ang:Forward() - att.Ang:Up() * CV.wr_eye_down:GetFloat()
+		local af, ar, au = att.Ang:Forward(), att.Ang:Right(), att.Ang:Up()
+		local eye = att.Pos + af * CV.wr_cam_x:GetFloat() + ar * CV.wr_cam_y:GetFloat() + au * CV.wr_cam_z:GetFloat()
 		if bit.band(util.PointContents(eye), CONTENTS_SOLID) ~= 0 then
 			local hb = rag:LookupBone(BONES[10])
 			local hp = hb and rag:GetBonePosition(hb) or att.Pos
@@ -1849,7 +1852,7 @@ hook.Add("CalcView", "WR_Cam", function(ply, origin, angles, fov)
 	if not eye then return end
 	RestoreOtherRagdolls()
 	local ang
-	local free = CV.wr_freecam:GetBool() and WR.View
+	local free = WR.View
 	if free then
 		ang = Angle(free.p, free.y, free.r) + ply:GetViewPunchAngles()
 		WR.Roll = free.r
@@ -1876,7 +1879,7 @@ local rollUntil = 0
 hook.Add("InputMouseApply", "WR_FreeLook", function(cmd, x, y, ang)
 	local ply = LocalPlayer()
 	local rag = IsValid(ply) and ply:Alive() and WR.GetRag(ply)
-	if not (rag and CV.wr_freecam:GetBool()) then
+	if not rag then
 		WR.View = nil
 		return
 	end
@@ -1928,6 +1931,11 @@ hook.Add("Think", "WR_Input", function()
 		if down and b.bit then mask = bit.bor(mask, b.bit) end
 	end
 	if CV.wr_wep_left:GetBool() then mask = bit.bor(mask, K.WEPL) end
+	if CV.wr_tense_invert:GetBool() then
+		local relax = bit.band(mask, K.TENSE) ~= 0
+		mask = bit.band(mask, bit.bnot(K.TENSE))
+		if not relax and bit.band(mask, K.HANDL + K.HANDR) ~= 0 then mask = bit.bor(mask, K.TENSE) end
+	end
 	if not rag then mask = 0 lastView = nil end
 	if mask ~= lastMask then
 		lastMask = mask
@@ -1935,14 +1943,14 @@ hook.Add("Think", "WR_Input", function()
 		net.WriteUInt(mask, 16)
 		net.SendToServer()
 	end
-	local v = rag and (CV.wr_freecam:GetBool() and WR.View or ply:EyeAngles())
+	local v = rag and (WR.View or ply:EyeAngles())
 	if v and v ~= lastView and CurTime() >= nextView then
 		lastView, nextView = v, CurTime() + 0.015
 		net.Start("WR_View", true)
 		net.WriteFloat(math.NormalizeAngle(v.p))
 		net.WriteFloat(math.NormalizeAngle(v.y))
 		net.WriteFloat(math.NormalizeAngle(v.r))
-		net.WriteBool(CV.wr_freecam:GetBool())
+		net.WriteBool(true)
 		net.SendToServer()
 	end
 	local t = WR.State.toggle
