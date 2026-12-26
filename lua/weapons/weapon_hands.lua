@@ -22,7 +22,7 @@ local SETTINGS = {
     { k = "mid_mult",    def = 1.6,  min = 1,   max = 5,     dec = 1, label = "Кулаки: множитель урона 3-го удара" },
     { k = "combo_reset", def = 0.5,  min = 0.1, max = 2,     dec = 2, label = "Кулаки: через сколько сек. сбрасывается комбо" },
     { k = "kick",        def = 0.35, min = 0,   max = 2,     dec = 2, label = "Кулаки: отдача камеры при ударе (0 = нет)" },
-    { k = "push",        def = 6000, min = 0,   max = 30000, dec = 0, label = "Кулаки: сила толчка предметов ударом" },
+    { k = "push",        def = 0, min = 0,   max = 30000, dec = 0, label = "Кулаки: сила толчка предметов ударом (0 = нет)" },
     { k = "dust",        def = 10,   min = 0,   max = 40,    dec = 0, label = "Кулаки: количество пыли от удара" },
     { k = "volume",      def = 1,    min = 0,   max = 2,     dec = 2, label = "Кулаки: громкость ударов" },
 
@@ -34,7 +34,8 @@ local SETTINGS = {
     { k = "grab_angdamp", def = 3,   min = 0,   max = 10,   dec = 1, label = "Захват: гашение вращения (меньше = больше инерции и раскачки)" },
     { k = "grab_maxmass", def = 300, min = 10,  max = 2000, dec = 0, label = "Захват: макс. масса предмета (тяжёлые двигаются медленнее)" },
     { k = "grab_break",   def = 200, min = 60,  max = 600,  dec = 0, label = "Захват: на каком растяжении срывается" },
-    { k = "grab_throw",   def = 700, min = 0,   max = 3000, dec = 0, label = "Захват: сила броска (ЛКМ при захвате)" },
+    { k = "grab_throw",   def = 700, min = 0,   max = 3000, dec = 0, label = "Захват: сила броска (клик ЛКМ = слабый, удержать ЛКМ = сильный)" },
+    { k = "throw_charge", def = 0.8, min = 0.2, max = 3,    dec = 1, label = "Захват: сколько секунд держать ЛКМ для сильного броска" },
 
     -- ---------- клиентские (у каждого игрока свои) ----------
     { k = "grab_beam",  def = 1, kind = "bool", client = true,                label = "Показывать луч захвата" },
@@ -52,6 +53,11 @@ for _, s in ipairs(SETTINGS) do
         CVARS[s.k] = GetConVar(name) or CreateConVar(name, tostring(s.def),
             bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED), s.label)
     end
+end
+
+local function WHFilter(owner)
+    local r = owner:GetNWEntity("WR_Rag")
+    return IsValid(r) and { owner, r } or owner
 end
 
 local function GV(k)
@@ -308,7 +314,7 @@ if CLIENT then
                         local b = ply:GetShootPos() + ply:GetAimVector() * wep:GetGrabDist()
                         local len = a:Distance(b)
                         local tension = math.Clamp(len / breakDist, 0, 1)
-                        local col = Color(255, 240 - 190 * tension, 200 - 170 * tension, 210)
+                        local col = Color(255, 40, 40, 150 + 100 * tension)
 
                         local t = CurTime() * 0.6
                         render.SetMaterial(matBeam)
@@ -332,8 +338,8 @@ if CLIENT then
         local cx, cy = ScrW() / 2, ScrH() / 2
 
         if IsValid(self:GetGrabEnt()) then
-            surface.DrawCircle(cx, cy, 7, 255, 210, 40, 240)
-            surface.DrawCircle(cx, cy, 2, 255, 210, 40, 240)
+            surface.DrawCircle(cx, cy, 7, 255, 40, 40, 240)
+            surface.DrawCircle(cx, cy, 2, 255, 40, 40, 240)
             return
         end
 
@@ -341,7 +347,7 @@ if CLIENT then
         local tr = util.TraceLine({
             start = start,
             endpos = start + owner:GetAimVector() * GV("grab_range"),
-            filter = owner,
+            filter = WHFilter(owner),
             mask = MASK_SHOT,
         })
 
@@ -465,10 +471,9 @@ function SWEP:PrimaryAttack()
     local owner = self:GetOwner()
     if not IsValid(owner) then return end
 
-    -- ЛКМ во время захвата = бросок
+    -- ЛКМ во время захвата: бросок в GrabThink при отпускании (клик = слабый, удержание = сильный)
     if self.GetGrabEnt and IsValid(self:GetGrabEnt()) then
-        if SERVER then self:ReleaseGrab(true) end
-        self:SetNextPrimaryFire(CurTime() + 0.4)
+        self:SetNextPrimaryFire(CurTime() + 0.05)
         return
     end
 
@@ -546,7 +551,7 @@ function SWEP:DoHit(idx)
     local tr = util.TraceLine({
         start = start,
         endpos = start + dir * dist,
-        filter = owner,
+        filter = WHFilter(owner),
         mask = MASK_SHOT_HULL,
     })
 
@@ -554,7 +559,7 @@ function SWEP:DoHit(idx)
         tr = util.TraceHull({
             start = start,
             endpos = start + dir * dist,
-            filter = owner,
+            filter = WHFilter(owner),
             mins = Vector(-10, -10, -8),
             maxs = Vector(10, 10, 8),
             mask = MASK_SHOT_HULL,
@@ -605,6 +610,8 @@ end
 function SWEP:CanGrab(ent)
     if not IsValid(ent) or ent:IsWorld() then return false end
     if ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() or ent:IsVehicle() then return false end
+    local me = self:GetOwner()
+    if IsValid(me) and (ent:GetNWEntity("WR_Ply") == me or ent == me:GetNWEntity("WR_Rag")) then return false end
     if ent:GetMoveType() ~= MOVETYPE_VPHYSICS then return false end
     if ent:GetNWBool("NoDrag", false) or ent.BlockDrag then return false end
     if IsValid(ent:GetParent()) then return false end
@@ -624,7 +631,7 @@ function SWEP:TryGrab(owner)
     local tr = util.TraceLine({
         start = start,
         endpos = start + aim * range,
-        filter = owner,
+        filter = WHFilter(owner),
         mask = MASK_SHOT,
     })
 
@@ -632,7 +639,7 @@ function SWEP:TryGrab(owner)
         tr = util.TraceHull({
             start = start,
             endpos = start + aim * range,
-            filter = owner,
+            filter = WHFilter(owner),
             mins = Vector(-4, -4, -4),
             maxs = Vector(4, 4, 4),
             mask = MASK_SHOT,
@@ -657,24 +664,31 @@ function SWEP:TryGrab(owner)
     self:SetGrabLocal(phys:WorldToLocal(tr.HitPos))
     self:SetGrabDist(math.max(tr.HitPos:Distance(start), GRAB_MIN_DIST))
 
-    phys:EnableGravity(false)
+    self.GOldCG = ent:GetCollisionGroup()
+    ent:SetCollisionGroup(COLLISION_GROUP_WEAPON)
+    ent.WH_Held = true
     phys:Wake()
     ent:SetPhysicsAttacker(owner, 10)
 
     owner:EmitSound("physics/cardboard/cardboard_box_impact_soft1.wav", 55, 120, 0.5)
 end
 
-function SWEP:ReleaseGrab(throw)
+function SWEP:ReleaseGrab(throw, charge)
     if CLIENT or not self.GetGrabEnt then return end
+
+    local held = self:GetGrabEnt()
+    if IsValid(held) then
+        held:SetCollisionGroup(self.GOldCG or COLLISION_GROUP_NONE)
+        held.WH_Held = nil
+    end
 
     local phys = self.GPhys
     if IsValid(phys) then
-        phys:EnableGravity(self.GGrav ~= false)
 
         local owner = self:GetOwner()
         if throw and IsValid(owner) then
             local mul = math.Clamp(1 - (phys:GetMass() / math.max(GV("grab_maxmass"), 1)) * 0.8, 0.2, 1)
-            phys:AddVelocity(owner:GetAimVector() * GV("grab_throw") * mul)
+            phys:AddVelocity(owner:GetAimVector() * GV("grab_throw") * Lerp(math.Clamp(charge or 0, 0, 1), 0.45, 2) * mul)
         end
         phys:Wake()
     end
@@ -708,7 +722,7 @@ function SWEP:UpdateGrab(owner)
 
     local mass = phys:GetMass()
     local maxMass = math.max(GV("grab_maxmass"), 1)
-    local massMul = math.Clamp(1 - (mass / maxMass) * 0.75, 0.2, 1)
+    local massMul = math.Clamp(1 - (mass / maxMass) * 0.9, 0.1, 1)
 
     local force = GV("grab_force")
     local speed = GV("grab_speed")
@@ -738,6 +752,23 @@ end
 
 function SWEP:GrabThink(owner)
     local down = owner:KeyDown(IN_ATTACK2) and owner:Alive() and GV("grab") > 0
+    if IsValid(owner:GetNWEntity("WR_Rag")) then down = false end
+
+    local atk = owner:KeyDown(IN_ATTACK)
+    if IsValid(self:GetGrabEnt()) and down then
+        if atk and not self.GAtkWas then self.GCharge = CurTime() end
+        if not atk and self.GCharge then
+            local c = (CurTime() - self.GCharge) / math.max(GV("throw_charge"), 0.1)
+            self.GCharge = nil
+            self.GAtkWas = atk
+            self:ReleaseGrab(true, c)
+            self.GWasDown = down
+            return
+        end
+    else
+        self.GCharge = nil
+    end
+    self.GAtkWas = atk
 
     if IsValid(self.GPhys) or IsValid(self:GetGrabEnt()) then
         if not down then
@@ -787,14 +818,43 @@ function SWEP:Think()
     end
 end
 
-if SERVER then
-    hook.Add("PlayerSpawn", "GiveDefaultHandsWeapon", function(ply)
-        timer.Simple(0, function()
-            if not IsValid(ply) then return end
-            if not ply:HasWeapon("weapon_hands") then
-                ply:Give("weapon_hands")
-            end
-            ply:SelectWeapon("weapon_hands")
-        end)
+hook.Add("StartCommand", "WH_GrabWheel", function(ply, cmd)
+    local w = ply:GetActiveWeapon()
+    if not (IsValid(w) and w:GetClass() == "weapon_hands" and w.GetGrabEnt and IsValid(w:GetGrabEnt())) then
+        ply.WH_Rot = nil
+        return
+    end
+    local wh = cmd:GetMouseWheel()
+    if wh ~= 0 and SERVER then
+        w:SetGrabDist(math.Clamp(w:GetGrabDist() + wh * 15, GRAB_MIN_DIST, GV("grab_range") * 1.5))
+    end
+    cmd:SetMouseWheel(0)
+
+    -- пока предмет в руках, E его вращает мышью (а не подбирает)
+    if cmd:KeyDown(IN_USE) then
+        if not ply.WH_Rot then ply.WH_Rot = true ply.WH_LockAng = cmd:GetViewAngles() end
+        cmd:RemoveKey(IN_USE)
+        local dx, dy = cmd:GetMouseX(), cmd:GetMouseY()
+        if SERVER and (dx ~= 0 or dy ~= 0) and IsValid(w.GPhys) then
+            local a = ply.WH_LockAng
+            local world = a:Up() * (-dx * 3) + a:Right() * (dy * 3)
+            w.GPhys:AddAngleVelocity(w.GPhys:WorldToLocalVector(world))
+            w.GPhys:Wake()
+        end
+        cmd:SetViewAngles(ply.WH_LockAng)
+    else
+        ply.WH_Rot = nil
+    end
+end)
+
+hook.Add("PlayerUse", "WH_NoUseHeld", function(ply, ent)
+    if IsValid(ent) and ent.WH_Held then return false end
+end)
+
+if CLIENT then
+    hook.Add("PlayerBindPress", "WH_GrabWheel", function(ply, bind)
+        if bind ~= "invprev" and bind ~= "invnext" then return end
+        local w = ply:GetActiveWeapon()
+        if IsValid(w) and w:GetClass() == "weapon_hands" and w.GetGrabEnt and IsValid(w:GetGrabEnt()) then return true end
     end)
 end

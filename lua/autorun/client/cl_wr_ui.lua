@@ -185,6 +185,8 @@ local function CheckRow(form, label, value, enabled, onChange)
 end
 
 local function AddSetting(form, s, admin)
+	if not CV[s.name] then CV[s.name] = GetConVar(s.name) end
+	if not CV[s.name] then return end
 	local lock = s.server and not admin
 	local function push(v)
 		if s.server then
@@ -259,8 +261,22 @@ local function Build(panel)
 	end
 
 	local hands = Section(panel, "Руки (кулаки)")
+	local super = LocalPlayer():IsSuperAdmin()
+	for _, h in ipairs({
+		{"wyldi_hands_autogive", "Выдавать руки при спавне"},
+		{"wyldi_hands_autoselect", "Автоматически брать руки в руки"},
+	}) do
+		local cvar = GetConVar(h[1])
+		CheckRow(hands, h[2], cvar and cvar:GetBool() or false, super, function(v)
+			net.Start("WyldiHands_SetConVar")
+			net.WriteString(h[1])
+			net.WriteBool(v)
+			net.SendToServer()
+		end)
+	end
+
 	for _, s in ipairs(WR.Settings) do
-		if s.group == "hands" then AddSetting(hands, s, admin) end
+		if s.group == "hands" and not s.hidden then AddSetting(hands, s, admin) end
 	end
 
 	local pre = Section(panel, "Пресеты")

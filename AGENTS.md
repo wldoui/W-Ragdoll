@@ -62,3 +62,17 @@
 
 - Голова на клиенте: `HeadScale` (RenderOverride, кость головы масштабом 0.01 при отрисовке) — код эталона. Силы рук, торса, головы и тяги умножаются на `WR_MassK` (вес исходной модели / 114, как в эталоне). Гашение инерции отключено, пока руки подняты.
 - Кулаки не включаются, пока несёшь предмет на E, и 0.5 с после броска (`WR_Carrying` / `WR_DropT` в wr_hands.lua).
+- Оружие в руке рагдола: матрица кисти + обратная матрица кисти модели оружия (`WR.WepWorldMatrix`), модель рисует клиент (`WR_Weapons`). Так HL2-оружие стоит как в игре.
+- Хват срывается, если кисть дальше `wr_grip_break` юнитов от точки хвата. Смертельный удар `wr_fatal_speed` работает и в хвате, застрявшее тело не умирает.
+- Вид рагдола (скин, бодигруппы, цвет): `CopyLook` на сервере + `SetPC`/`SyncLook` на клиенте (NW-переменные, повторная проверка по таймеру). Голова: `UpdateHead` в Think и PreRender.
+- Кнопки рук, зажатые до рагдола, игнорируются, пока их не отпустят (`WR.Ign`).
+- Фонарик: в рагдоле обычный гасится, свет рисует клиент из головы (`WR_FL`).
+- `weapon_hands.lua`: кулаки и захват на ПКМ; бросок: клик = слабый, удержание ЛКМ = сильный; колесо = дистанция; своё тело не хватается и не бьётся.
+
+
+## Update: weapons / grip / hands
+- Weapon in ragdoll hand = server prop_dynamic (UpdateWeapon), per-model yaw offset `yo` from muzzle attachment; client matrix drawing removed.
+- Ragdoll Grip restored to original weld (no distance-break); own-ragdoll parts can't be gripped.
+- W (pull) / S (push) separate: wr_pull_force / wr_push_force.
+- weapon_hands: no gravity disable, held ent = COLLISION_GROUP_WEAPON (WH_Held), E blocked for held ents and rotates them with mouse, red beam/circles.
+- wr_eye_down default -6.
